@@ -150,6 +150,41 @@ function isDescending(rows, field) {
 // ------------------------------------------------------------
 const cut = (text, max = MAX_TITLE) => String(text).slice(0, max);
 
+// Short forms in column names, spelled out for titles. Units go in brackets.
+const TITLE_WORDS = {
+  pct: '%', percent: '%', mb: '(MB)', gb: '(GB)', kb: '(KB)', ms: '(ms)',
+  cpu: 'CPU', mem: 'memory', id: 'ID', ip: 'IP', url: 'URL', api: 'API', http: 'HTTP',
+};
+const ACRONYM = /^[A-Z%(]/;
+
+/**
+ * A column name as a widget title: "cpuPct" -> "CPU %", "memUsedMb" -> "Memory used (MB)".
+ * Names with spaces or symbols were written for people already and come back unchanged.
+ * Only titles change; bindings keep the raw field name.
+ * @param {string} name
+ * @returns {string}
+ */
+export function fieldTitle(name) {
+  const raw = String(name ?? '');
+  if (!/^[A-Za-z0-9_-]+$/.test(raw) || /^[A-Z]/.test(raw)) return raw;
+  const words = raw
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((w) => TITLE_WORDS[w.toLowerCase()] ?? w.toLowerCase());
+  if (!words.length) return raw;
+  const text = words.join(' ');
+  return ACRONYM.test(text) ? text : text[0].toUpperCase() + text.slice(1);
+}
+
+// The title as it reads mid-sentence: "over time", but "over CPU %".
+function inline(name) {
+  const title = fieldTitle(name);
+  // keep acronyms (CPU, IP) and names a person wrote ("Net Worth"); lowercase the rest
+  if (!title || /^([A-Z]{2}|[%(])/.test(title) || title !== fieldTitle(title.toLowerCase())) return title;
+  return title[0].toLowerCase() + title.slice(1);
+}
+
 function binding(sourceId, { xField = '', yField = '', agg = 'sum' } = {}) {
   return { sourceId, xField, yField, agg };
 }
@@ -170,7 +205,7 @@ function pickKpis(ctx) {
     return rowCount ? [widget('kpi', makeId, { title: 'Rows', bindings: [binding(sourceId, { agg: 'count' })] })] : [];
   }
   return measures.slice(0, MAX_KPIS).map((f) => widget('kpi', makeId, {
-    title: cut(f.name),
+    title: cut(fieldTitle(f.name)),
     bindings: [binding(sourceId, { yField: f.name, agg: kpiAgg(f.name, orderedAxis) })],
     ...kpiFormat(f.name),
     ...(reverse ? { reverseData: true } : {}),
@@ -197,7 +232,7 @@ function pickBucket(rows, field) {
 function lineOver(ctx, xField, reverse, bucket = 'none') {
   const ys = ctx.measures.slice(0, MAX_SERIES);
   return widget('line', ctx.makeId, {
-    title: cut(`${ys.map((f) => f.name).join(', ')} over ${xField}`),
+    title: cut(`${ys.map((f) => fieldTitle(f.name)).join(', ')} over ${inline(xField)}`),
     bindings: ys.map((f) => binding(ctx.sourceId, { xField, yField: f.name, agg: chartAgg(f.name) })),
     reverseData: reverse,
     ...(bucket !== 'none' ? { bucket } : {}),
@@ -215,15 +250,15 @@ function categoryCharts(ctx, cat) {
   const { sourceId, measures, makeId } = ctx;
   if (!measures.length) {
     const count = binding(sourceId, { xField: cat.name, agg: 'count' });
-    const out = [widget('bar', makeId, { title: cut(`Rows by ${cat.name}`), bindings: [count] })];
-    if (cat.distinct <= MAX_PIE_SLICES) out.push(widget('pie', makeId, { title: cut(`Share of rows by ${cat.name}`), bindings: [{ ...count }] }));
+    const out = [widget('bar', makeId, { title: cut(`Rows by ${inline(cat.name)}`), bindings: [count] })];
+    if (cat.distinct <= MAX_PIE_SLICES) out.push(widget('pie', makeId, { title: cut(`Share of rows by ${inline(cat.name)}`), bindings: [{ ...count }] }));
     return out;
   }
   const y = barMeasure(measures);
   const agg = chartAgg(y.name);
-  const out = [widget('bar', makeId, { title: cut(`${y.name} by ${cat.name}`), bindings: [binding(sourceId, { xField: cat.name, yField: y.name, agg })] })];
+  const out = [widget('bar', makeId, { title: cut(`${fieldTitle(y.name)} by ${inline(cat.name)}`), bindings: [binding(sourceId, { xField: cat.name, yField: y.name, agg })] })];
   if (cat.distinct <= MAX_PIE_SLICES && agg === 'sum') {
-    out.push(widget('pie', makeId, { title: cut(`${y.name} share by ${cat.name}`), bindings: [binding(sourceId, { xField: cat.name, yField: y.name, agg })] }));
+    out.push(widget('pie', makeId, { title: cut(`${fieldTitle(y.name)} share by ${inline(cat.name)}`), bindings: [binding(sourceId, { xField: cat.name, yField: y.name, agg })] }));
   }
   return out;
 }
@@ -238,7 +273,7 @@ function pickCharts(ctx, { time, category, label }) {
     else {
       const y = barMeasure(ctx.measures);
       out.push(widget('bar', ctx.makeId, {
-        title: cut(`${y.name} by ${label.name}`),
+        title: cut(`${fieldTitle(y.name)} by ${inline(label.name)}`),
         bindings: [binding(ctx.sourceId, { xField: label.name, yField: y.name, agg: chartAgg(y.name) })],
       }));
     }
@@ -403,4 +438,30 @@ export function explainSection(source, rows) {
     rows: sample.length,
     reasons: profiles.map((f) => ({ field: f.name, role: f.role, reason: fieldReason(f, ctx) })),
   };
+}
+
+// ------------------------------------------------------------
+// Source suggestion (for the Generate dialog)
+// ------------------------------------------------------------
+// Types that usually return many rows come first: a log or a sheet makes
+// charts, a single status reading only makes number tiles.
+const RICH_TYPES = ['logs', 'excel', 'csv', 'prometheus', 'sql', 'json', 'rest', 'scrape'];
+const SUGGEST_MAX = 3;
+
+/**
+ * Ids of the sources the dialog should tick to start with: all of them when
+ * there are three or fewer, otherwise the three most likely to have history.
+ * Ties keep the list order. Does not change `sources`.
+ * @param {{ id: string, type: string }[]} sources
+ * @returns {string[]}
+ */
+export function suggestSources(sources) {
+  const list = Array.isArray(sources) ? sources : [];
+  if (list.length <= SUGGEST_MAX) return list.map((s) => s.id);
+  const rank = (s) => { const i = RICH_TYPES.indexOf(s.type); return i === -1 ? RICH_TYPES.length : i; };
+  return list
+    .map((s, order) => ({ id: s.id, r: rank(s), order }))
+    .sort((a, b) => a.r - b.r || a.order - b.order)
+    .slice(0, SUGGEST_MAX)
+    .map((s) => s.id);
 }

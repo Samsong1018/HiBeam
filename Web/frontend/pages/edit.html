@@ -87,6 +87,15 @@
                 <div class="canvas-scroll" id="canvas-scroll">
                     <div class="grid-stack" id="grid"></div>
                 </div>
+                <!-- Shown while the board has no components (main.js) -->
+                <div class="canvas-empty" id="canvas-empty" hidden>
+                    <div class="canvas-empty-card">
+                        <p class="eyebrow">Empty board</p>
+                        <h2>Start from a draft</h2>
+                        <p>Generate reads your sources' rows and lays out a board you can change. Or drag components in from the left.</p>
+                        <button class="btn btn-primary" id="canvas-generate" type="button">Generate a draft</button>
+                    </div>
+                </div>
             </section>
 
             <!-- ========== RIGHT · inspector ========== -->

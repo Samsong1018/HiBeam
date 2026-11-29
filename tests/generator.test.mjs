@@ -169,7 +169,7 @@ test('APP1 history: Pct KPIs show the latest and the line averages repeats', () 
   const ws = section(DemoHistory(NOW, 30, 60));
   assert.deepEqual(types(ws), ['label', 'kpi', 'kpi', 'kpi', 'line', 'table']);
   assert.deepEqual(byType(ws, 'kpi').map((w) => [w.config.title, w.config.bindings[0].agg]), [
-    ['cpuPct', 'last'], ['memPct', 'last'], ['diskPct', 'last'],
+    ['CPU %', 'last'], ['Memory %', 'last'], ['Disk %', 'last'],
   ]);
   const [line] = byType(ws, 'line');
   assert.deepEqual(line.config.bindings.map((b) => [b.xField, b.yField, b.agg]), [
@@ -181,7 +181,7 @@ test('APP1 history: Pct KPIs show the latest and the line averages repeats', () 
 test('APP1 metrics (one row): KPIs and a table, no charts', () => {
   const ws = section([DemoMetrics(NOW, STARTED, 'crypt-01')]);
   assert.deepEqual(types(ws), ['label', 'kpi', 'kpi', 'kpi', 'table']);
-  assert.deepEqual(byType(ws, 'kpi').map((w) => w.config.title), ['cpuPct', 'memPct', 'diskPct']);
+  assert.deepEqual(byType(ws, 'kpi').map((w) => w.config.title), ['CPU %', 'Memory %', 'Disk %']);
 });
 
 test('APP1 services: no measures, so counts by status', () => {
@@ -202,7 +202,7 @@ test('APP1 nginx logs: status is never summed, newest-first is reversed', () => 
   const ws = section(rows);
   assert.deepEqual(types(ws), ['label', 'kpi', 'line', 'bar', 'pie', 'table']);
   const [kpi] = byType(ws, 'kpi');
-  assert.deepEqual([kpi.config.title, kpi.config.bindings[0].agg], ['bytes', 'sum']);
+  assert.deepEqual([kpi.config.title, kpi.config.bindings[0].agg], ['Bytes', 'sum']);
   const [line] = byType(ws, 'line');
   assert.equal(line.config.reverseData, true);
   assert.deepEqual(line.config.bindings[0], { sourceId: 'src_1', xField: 'time', yField: 'bytes', agg: 'sum' });

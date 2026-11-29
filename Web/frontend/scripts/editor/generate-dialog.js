@@ -8,9 +8,7 @@
 
 import { h, clear, setLoading } from './dom.js';
 import { SOURCE_TYPE_BY_ID } from './source-types.js';
-import { generateDashboard } from './generator.js';
-
-const PRESELECT_MAX = 3;
+import { generateDashboard, suggestSources } from './generator.js';
 
 const ERRORS = {
   no_sources: 'Pick at least one source.',
@@ -55,12 +53,13 @@ export function createGenerateDialog({ dialog, openButton, registry, store, make
     emptyEl.hidden = sources.length > 0;
     sourcesGroup.hidden = sources.length === 0;
     modeGroup.hidden = sources.length === 0;
-    const preselect = sources.length <= PRESELECT_MAX;
+    // keepChecked (after adding a source) wins; otherwise tick the suggested ones
+    const picked = keepChecked.size ? keepChecked : new Set(suggestSources(sources));
     sources.forEach((source) => {
       const type = SOURCE_TYPE_BY_ID[source.type];
       listEl.append(h('li', {},
         h('label', { class: 'gen-source' },
-          h('input', { type: 'checkbox', value: source.id, checked: preselect || keepChecked.has(source.id), onchange: syncSubmit }),
+          h('input', { type: 'checkbox', value: source.id, checked: picked.has(source.id), onchange: syncSubmit }),
           h('span', { class: 'source-chip', 'aria-hidden': 'true' }, type?.short || '···'),
           h('span', { class: 'gen-source-name' }, source.name),
           h('span', { class: 'gen-source-type' }, type?.label || source.type))));

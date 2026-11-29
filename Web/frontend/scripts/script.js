@@ -105,6 +105,23 @@ function BuildCard(pDash)
         tmpMeta.appendChild(tmpBadge);
     }
 
+    // Layout map of the board, when the list sent one (scripts/card-thumb.js)
+    const tmpThumb = window.HiBeamThumb ? window.HiBeamThumb.BuildThumb(pDash.layout) : null;
+    if (tmpThumb || pDash.layout)
+    {
+        const tmpFrame = document.createElement("div");
+        tmpFrame.className = "card-thumb-frame";
+        if (tmpThumb) tmpFrame.appendChild(tmpThumb);
+        else
+        {
+            // a board with nothing on it yet
+            const tmpEmpty = document.createElement("span");
+            tmpEmpty.className = "card-thumb-empty";
+            tmpEmpty.textContent = "Empty board";
+            tmpFrame.appendChild(tmpEmpty);
+        }
+        tmpLink.appendChild(tmpFrame);
+    }
     tmpLink.append(tmpName, tmpMeta);
 
     // Footer: Edit button + Delete icon

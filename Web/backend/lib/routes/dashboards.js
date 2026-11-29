@@ -5,6 +5,7 @@ const express = require('express');
 const { ok, fail } = require('../envelope');
 const { MapLimited, SOURCE_FETCH_CONCURRENCY, MAX_DASHBOARDS_PER_USER } = require('../limits');
 const { isValidId, validateDashboardDefinition, collectSourceIds } = require('../validators');
+const { LayoutPreview } = require('../layout-preview');
 
 const NOT_FOUND = 'Not found';
 const BAD_ID = 'Invalid id';
@@ -32,7 +33,9 @@ function ToDashboardView(pRow)
 
 function ToListItem(pRow)
 {
-  return { id: pRow.id, name: pRow.name, updatedAt: ToIso(pRow.updated_at) };
+  const tmpItem = { id: pRow.id, name: pRow.name, updatedAt: ToIso(pRow.updated_at) };
+  // layout: grid width + widget boxes for the home page thumbnail (see lib/layout-preview.js)
+  return 'definition' in pRow ? { ...tmpItem, layout: LayoutPreview(pRow.definition) } : tmpItem;
 }
 
 function FieldsToMessage(pFields)
@@ -90,7 +93,7 @@ function CreateDashboardsRouter(pDeps)
 
   tmpRouter.get('/', async (pReq, pRes) =>
   {
-    const tmpRows = await tmpRepos.dashboards.list(pReq.userId);
+    const tmpRows = await tmpRepos.dashboards.listWithDefinitions(pReq.userId);
     return ok(pRes, 200, tmpRows.map(ToListItem));
   });
 

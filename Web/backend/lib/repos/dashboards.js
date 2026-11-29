@@ -19,6 +19,15 @@ async function list(userId, ex) {
   );
 }
 
+// List items plus the parsed definition, for the home page thumbnails.
+async function listWithDefinitions(userId, ex) {
+  const rows = await exec(ex).query(
+    'SELECT id, name, definition, updated_at FROM dashboards WHERE owner_id = ? ORDER BY updated_at DESC, id ASC',
+    [userId]
+  );
+  return rows.map((r) => ({ ...r, definition: parseDefinition(r.definition) }));
+}
+
 // Returns { id, name, definition (parsed object), is_public, updated_at } or null.
 async function get(userId, id, ex) {
   const rows = await exec(ex).query(
@@ -77,4 +86,4 @@ async function remove(userId, id, ex) {
   return res.affectedRows > 0;
 }
 
-module.exports = { list, get, getPublic, create, update, setVisibility, remove };
+module.exports = { list, listWithDefinitions, get, getPublic, create, update, setVisibility, remove };

@@ -2,6 +2,18 @@
 
 > **Kiroween Hackathon 2026 · Skeleton Crew** · **Live:** <https://hibeam.somab.dev>
 
+### Try it in two minutes
+
+No account needed. The demo gives you a private copy of both app boards and their sources, deleted after 24 hours.
+
+1. Open <https://hibeam.somab.dev> and click **Open the demo**.
+2. Open **Homelab Ops** (APP1). It's live: the numbers refresh every 30 seconds, and the CPU/memory tiles turn amber or red past their limits.
+3. Go back and click **New dashboard**, then **Generate a draft**. It reads the rows of the sources it ticks (a log and two spreadsheets) and lays out a board. Click any widget to see what it's bound to.
+4. Open **Monthly Money Report** (APP2), click **Export**, and download it as a PDF.
+5. On either board, click **Share** to turn on a public link and open it in a private window.
+
+To see the agent side (Kiro building a board through the MCP server), see [MCP](#mcp) below.
+
 **You don't build the board. The agent does.** Point Kiro at your data and HiBeam's MCP server lets it connect the sources, read the real rows, and draft a board. HiBeam's rule-based generator gives a reason for every widget ("`cpuPct` is a rate, so show the latest value, never a sum"). Then it screenshots the rendered board itself and fixes what reads badly. The board it saves is plain JSON you can review like code. Both applications in this repo were built that way, one prompt each.
 
 Underneath is an ordinary dashboard tool you can also drive by hand: accounts, eight source types, a drag-and-drop editor, a read-only viewer, public links, and PNG/PDF export. Two very different applications are built on top of it, in [`APP1/`](APP1/) and [`APP2/`](APP2/), with no changes to the skeleton.
