@@ -17,6 +17,7 @@ const libSourcesRoutes = require("./lib/routes/sources");
 const libDashboardsRoutes = require("./lib/routes/dashboards");
 const libPublicDashboardsRoutes = require("./lib/routes/public-dashboards");
 const libDemoRoutes = require("./lib/routes/demo");
+const libIngestRoutes = require("./lib/routes/ingest");
 const libSecurity = require("./lib/security");
 const libMaintenance = require("./lib/maintenance");
 const libPageMeta = require("./lib/page-meta");
@@ -47,6 +48,7 @@ function OnlyFor(pPattern, pMiddleware)
     /api/dashboards       session-protected
     /api/public/dashboards  no session, read-only, is_public = 1 rows only
     /api/demo             no session: list the showcase boards, or start a throwaway demo account
+    /api/ingest/:id       no session: a push source's bearer token, 256 KB body, mounted before the JSON parser
     errorMiddleware       last
 
     Rate limits (lib/security.js): login, signup/forgot/reset/email-change, source test/preview + owner
@@ -69,6 +71,11 @@ function CreateApp()
 
     // must come before the JSON parser and session middleware
     tmpApp.use(`/backend/`, libStaticAllowlist.staticAllowlist({ dir: __dirname }));
+
+    // push sources: authenticated by a bearer token, not a session, with its own 256 KB body limit.
+    // Before the app-wide parser below, so a 1 MB body is never read here, and before the
+    // cross-origin check, which only guards cookie-carrying browsers (a bearer token isn't ambient).
+    tmpApp.use(`/api/ingest`, libIngestRoutes.CreateIngestRouter({ limiters: tmpLimiters }));
 
     // 1mb matches the dashboards router limit, so larger definitions are not rejected here first.
     // express.json only parses application/json, so the avatar PUT (express.raw) is unaffected.

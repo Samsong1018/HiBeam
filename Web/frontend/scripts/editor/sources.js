@@ -24,12 +24,16 @@ export function createSourceRegistry() {
     list: () => sources,
     byId: (id) => sources.find((s) => s.id === id) || null,
 
+    // A push source's one-time token is handed to the caller and never kept in the list.
     async add(input) {
-      const created = await api.createSource(input);
+      const { token, ...created } = await api.createSource(input);
       sources = [...sources, created];
       emit();
-      return created;
+      return token ? { ...created, token } : created;
     },
+
+    // New token for a push source. Resolves with it; nothing is stored here.
+    regenerateToken: (id) => api.regenerateSourceToken(id),
 
     async remove(id) {
       await api.deleteSource(id);

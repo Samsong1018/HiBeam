@@ -71,6 +71,11 @@ CREATE TABLE IF NOT EXISTS sources (
   key_last4    VARCHAR(4) NOT NULL,
   -- uploaded .xlsx/.csv for excel sources (max 5 MB, enforced in code); NULL for other types
   file_data    MEDIUMBLOB NULL,
+  -- push sources (POST /api/ingest/:id): SHA-256 of the token, and the latest pushed rows
+  -- (a JSON array of flat objects, replaced on every push, capped at 256 KB); NULL for other types
+  push_token_hash  CHAR(64) NULL,
+  push_data        JSON NULL,
+  push_received_at DATETIME(3) NULL,
   last_sync_at DATETIME NULL,
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX (owner_id),

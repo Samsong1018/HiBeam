@@ -84,6 +84,15 @@ export const SOURCE_TYPES = [
       { name: 'auth', label: 'Auth header', type: 'password', placeholder: 'Bearer …', optional: true, secret: true },
     ],
   },
+  {
+    // Your server sends rows to HiBeam, so nothing has to be opened on your network. The server
+    // makes the token; there is nothing to type. `note` is shown under the (empty) fields.
+    id: 'push',
+    label: 'Push',
+    short: 'PSH',
+    fields: [],
+    note: 'Nothing to fill in. HiBeam gives you a URL and a token, and your server sends its rows there. Nothing has to be opened on your network.',
+  },
 ];
 
 export const SOURCE_TYPE_BY_ID = Object.fromEntries(SOURCE_TYPES.map((t) => [t.id, t]));

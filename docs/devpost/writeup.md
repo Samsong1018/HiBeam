@@ -16,9 +16,9 @@ Express backend with MySQL and a plain html/css/js frontend, no build step. `Web
 ## How we used Kiro
 The full version with commit hashes is in `docs/KIRO.md`. Short version:
 
-**IDE and CLI.** We started in Kiro CLI, the first thing we committed for Kiro was steering "for kiro-cli" before there was any backend code (Nov 13). After that most of the work moved to the IDE, mostly for specs and hooks. [TODO: one or two sentences on how the CLI and IDE actually felt different to use]
+**IDE and CLI.** We started in Kiro CLI, the first thing we committed for Kiro was steering "for kiro-cli" before there was any backend code (Nov 13). After that most of the work moved to the IDE, mostly for specs and hooks. Some of us decided to use the CLI before the IDE but in the end we all decided we liked the IDE better and ultimately all switched to that.
 
-**Specs.** Three of them: auth (18 requirements, 22 correctness properties), the dashboard generator (11 properties), and APP2's monthly import (5 properties). Kiro built the auth backend task by task from its spec and ran each property test as part of the task, the results are saved in `tasks.meta.json`. [TODO: how this compared to vibe coding for you, e.g. what went wrong before specs]
+**Specs.** Three of them: auth (18 requirements, 22 correctness properties), the dashboard generator (11 properties), and APP2's monthly import (5 properties). Kiro built the auth backend task by task from its spec and ran each property test as part of the task, the results are saved in `tasks.meta.json`. We implemented most of our specs pretty early on and notice a better quality of work compared to previous projects without implementing specs. 
 
 **Property-based testing.** None of us had done it before. Every property in a spec's `design.md` maps to one `fast-check` test file. One of them found an input that crashed our error handler instead of returning a 500, which the normal unit tests missed. We also made a `pbt-writer` agent so new property tests come out in the same style.
 
@@ -34,7 +34,7 @@ The full version with commit hashes is in `docs/KIRO.md`. Short version:
 
 **MCP.** This is the part we're happiest with. We wrote an MCP server for HiBeam itself with 18 tools, so Kiro can connect sources, preview the real rows, generate a draft, build or edit boards on a real account, and screenshot them. Both app boards were built that way, one prompt each. When we built them Kiro couldn't see the rendered board, so the last step was us giving it a screenshot and it fixed what read badly with `update_dashboard`. Now `screenshot_dashboard` opens the board in headless Chromium, lets our normal client code draw it, and hands Kiro the image, so it checks its own work. Without MCP Kiro would be guessing at field names, with it it reads the actual data.
 
-**Powers.** We packaged that MCP server as a Kiro power (`power-hibeam/`) with activation keywords and a skill holding the build, look, fix loop. Inside our repo `.kiro/settings/mcp.json` already does this, the power is how it gets into any other workspace.
+**Powers.** We packaged that MCP server as a Kiro power (`power-hibeam/`) with activation keywords and a skill holding the build, look, fix loop. Inside our repo `.kiro/settings/mcp.json` already does this, the power is how it gets into any other workspace. The server is bundled into one file, so it installs straight from the GitHub folder with no clone or npm install. With no account set up it starts a 24-hour demo account, so the tools work as soon as it's installed. We've submitted it to the Kiro powers registry and it's in review.
 
 **Other tools.** Near the end our Kiro credits ran low, so we finished the last features with Claude Code running inside the Kiro IDE. Kiro built the core (the auth backend, the generator, and both app boards through MCP), and `docs/KIRO.md` lists exactly what came from where. Because Claude was editing inside the Kiro IDE our hooks kept firing on everything it saved, so the guardrails we built for Kiro ended up checking a second agent too.
 
@@ -46,8 +46,10 @@ Near the end we ran low on Kiro credits, so a lot of the last features got built
 ## Accomplishments that we're proud of
 This was all of our first hackathon so I think we're all proud to have just worked together and completed something for this challenge. We're also pretty happy that Kiro can build a full board from one prompt.
 
+The live Homelab Ops board at hibeam.somab.dev runs against a real server, the same deploy path the APP1 setup script and systemd unit are written for. The numbers it shows are simulated so we don't publish details of our actual machine, and the agent's demo mode produces them through the same nginx log parser real logs go through.
+
 ## What we learned
 None of us had done property-based testing before. One of those tests found an input that crashed our error handler, which our normal tests missed. We also learned it's worth setting up steering early, Kiro stopped reaching for frameworks we weren't using once we did.
 
 ## What's next for HiBeam
-We want to publish the HiBeam power so anyone can install it from Kiro.
+The HiBeam power is submitted to the Kiro registry and in review. Once it's approved, anyone can install it from Kiro's Powers panel.

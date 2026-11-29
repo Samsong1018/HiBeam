@@ -10,6 +10,9 @@
 //   GET /services      one row per unit in SERVICES (alive / dead)
 //   GET /logs/access   last LOG_LINES lines of ACCESS_LOG, client IPs masked
 //
+// Or run with --push <url> (token in HIBEAM_PUSH_TOKEN) and it opens no port: it POSTs one
+// dataset to a HiBeam push source on a timer instead. See push.mjs.
+//
 // AGENT_MODE=demo serves simulated readings from simulate.mjs instead, so a
 // public board can run without exposing anything about the real host.
 //
@@ -31,11 +34,29 @@ import {
     PushCapped, TailLogLines, ParseServiceList, ServiceRows,
 } from './collect.mjs';
 import { DemoMetrics, DemoHistory, DemoServices, DemoAccessLog } from './simulate.mjs';
+import { ParsePushArgs, PushConfigError, PushOnce } from './push.mjs';
 
 const _here = path.dirname(fileURLToPath(import.meta.url));
 LoadEnvFile(path.join(_here, '.env'));
 
 const _demo = (process.env.AGENT_MODE || 'live').toLowerCase() === 'demo';
+
+// --push <url>: send readings out instead of listening (see push.mjs). The token comes from the
+// environment (HIBEAM_PUSH_TOKEN), never from an argument.
+const _push = (() =>
+{
+    try
+    {
+        return ParsePushArgs(process.argv.slice(2), process.env);
+    }
+    catch (pErr)
+    {
+        if (!(pErr instanceof PushConfigError)) throw pErr;
+        process.stderr.write(`[agent] ${pErr.message}\n`);
+        process.exit(1);
+        return { enabled: false };
+    }
+})();
 
 const _config = {
     host: process.env.AGENT_HOST || '127.0.0.1',
@@ -51,7 +72,8 @@ const _config = {
     hostLabel: process.env.HOST_LABEL || (_demo ? 'crypt-01' : os.hostname()),
 };
 
-if (_config.token.length < 24)
+// Push mode opens no port, so it has no inbound token to protect.
+if (!_push.enabled && _config.token.length < 24)
 {
     process.stderr.write('[agent] AGENT_TOKEN must be set (24+ characters). Generate one with: openssl rand -hex 24\n');
     process.exit(1);
@@ -230,11 +252,56 @@ function LoadEnvFile(pFile)
     }
 }
 
-if (!_demo) StartSampling();
-http.createServer((pReq, pRes) => { HandleRequest(pReq, pRes); })
-    .listen(_config.port, _config.host, () =>
+// ------------------------------------------------------------
+// Push mode
+// ------------------------------------------------------------
+
+// The rows for one dataset: the same ones the HTTP routes serve, as a plain array.
+const PUSH_SOURCES = {
+    metrics: async () => (_demo ? [DemoMetrics(new Date(), _startedAt, _config.hostLabel)] : (_latest ? [_latest] : [])),
+    history: async () => (_demo ? DemoHistory(new Date(), _config.sampleSeconds, _config.historySize) : _history),
+    services: async () => (_demo ? DemoServices(new Date()) : ReadServices()),
+};
+
+// One push every intervalSeconds, never overlapping. A failure is logged and the next tick tries
+// again: no queue, no backoff, no catch-up burst.
+function RunPush(pPush)
+{
+    const tmpTick = async () =>
     {
-        process.stderr.write(_demo
-            ? `[agent] DEMO MODE: serving simulated data on http://${_config.host}:${_config.port}\n`
-            : `[agent] listening on http://${_config.host}:${_config.port} (${_config.services.length} services, log: ${_config.accessLog ? 'on' : 'off'})\n`);
-    });
+        try
+        {
+            const tmpRows = await PUSH_SOURCES[pPush.dataset]();
+            // Live mode has no first reading for a second or so; wait for it rather than push nothing.
+            if (tmpRows.length > 0)
+            {
+                const tmpResult = await PushOnce(pPush, tmpRows);
+                if (!tmpResult.ok) process.stderr.write(`[agent] push failed: ${tmpResult.reason}\n`);
+            }
+        }
+        catch (pErr)
+        {
+            process.stderr.write(`[agent] push failed: ${pErr.message}\n`);
+        }
+        setTimeout(tmpTick, pPush.intervalSeconds * 1000);
+    };
+    process.stderr.write(`[agent] ${_demo ? 'DEMO MODE: ' : ''}pushing ${pPush.dataset} to ${new URL(pPush.url).origin} every ${pPush.intervalSeconds}s (no port opened)\n`);
+    // First push after 3s, so the first CPU sample exists.
+    setTimeout(tmpTick, 3000);
+}
+
+if (!_demo) StartSampling();
+if (_push.enabled)
+{
+    RunPush(_push);
+}
+else
+{
+    http.createServer((pReq, pRes) => { HandleRequest(pReq, pRes); })
+        .listen(_config.port, _config.host, () =>
+        {
+            process.stderr.write(_demo
+                ? `[agent] DEMO MODE: serving simulated data on http://${_config.host}:${_config.port}\n`
+                : `[agent] listening on http://${_config.host}:${_config.port} (${_config.services.length} services, log: ${_config.accessLog ? 'on' : 'off'})\n`);
+        });
+}
