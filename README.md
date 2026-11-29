@@ -209,11 +209,13 @@ This is how both applications were made. For each one, Kiro created and tested t
 
 The same tools work on any dashboard, so you can also ask Kiro things like "what is my CPU board showing right now?"
 
-To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
+To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. With no account set, the server starts a 24-hour demo account instead, if the server you point it at has the demo turned on. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
 
 ### Power
 
-[`power-hibeam/`](power-hibeam/) packages the same MCP server as a **Kiro power** in the Agent Plugins layout: `plugin.json` with activation keywords ("dashboard", "status page", "kpi"...), an `mcp.json` that starts the server, and a `hibeam-boards` skill holding the build → look → fix loop and the rules that keep numbers right. The `.kiro/` setup only works inside this repo. The power carries the tools into any Kiro workspace, and it only loads when someone asks for a board. Install it from the Powers panel with **Add Custom Power → Import power from a folder**. Details are in [`power-hibeam/README.md`](power-hibeam/README.md).
+[`power-hibeam/`](power-hibeam/) packages the same MCP server as a **Kiro power** in the Agent Plugins layout: `plugin.json` with activation keywords ("dashboard", "status page", "kpi"...), an `mcp.json` that starts the server, and a `hibeam-boards` skill holding the build → look → fix loop and the rules that keep numbers right. The `.kiro/` setup only works inside this repo. The power carries the tools into any Kiro workspace, and it only loads when someone asks for a board.
+
+The folder is self-contained. `npm run build:power` bundles the server, the dashboard generator and their packages into `power-hibeam/server.mjs` with esbuild, and `tests/power-bundle.test.mjs` fails if that bundle is stale or reaches outside the folder. The bundled server points at hibeam.somab.dev, and with no account configured it uses a 24-hour demo account, so the tools work as soon as it's installed. Install it from the Powers panel by importing `https://github.com/Samsong1018/HiBeam/tree/main/power-hibeam`. Details are in [`power-hibeam/README.md`](power-hibeam/README.md).
 
 ---
 
@@ -353,7 +355,9 @@ Web/
     style/
 mcp/
   hibeam-server.mjs        MCP server that lets Kiro read and build sources and dashboards
-power-hibeam/              The MCP server packaged as a Kiro power, with its skill
+power-hibeam/              The MCP server bundled as a self-contained Kiro power, with its skill
+tools/build-power.mjs      Rebuilds power-hibeam/server.mjs (npm run build:power)
+PRIVACY.md                 Privacy policy for the hosted site and the power
 tests/                     node:test suites
 .kiro/                     Specs, steering, hooks, agents, a skill, and the MCP config
 APP1/                      Homelab Ops: metrics agent, deploy configs, setup script, dashboard template
@@ -394,6 +398,13 @@ All responses follow the same envelope: `{ "success": true, "data": … }` or `{
 - Rate limits (per IP unless noted): login 30 / 15 min; signup, demo start, forgot-password and reset-password 10 / 15 min combined; source test/preview and dashboard data 120 / min per user; public dashboards 120 / min. Over the limit returns 429.
 - Security headers via `helmet`, including a CSP that permits scripts only from the app origin and jsDelivr.
 - Expired sessions, used or expired tokens, and old login-attempt records are pruned at startup and then every hour.
+
+---
+
+## Privacy and support
+
+- [Privacy Policy](PRIVACY.md): what the hosted site and the Kiro power store and send.
+- Bugs and questions: [github.com/Samsong1018/HiBeam/issues](https://github.com/Samsong1018/HiBeam/issues).
 
 ---
 

@@ -37,7 +37,7 @@ What the repo shows:
 ## Powers
 
 - **Built:** [`power-hibeam/`](../power-hibeam/) packages `mcp/hibeam-server.mjs` as a Kiro power in the Agent Plugins layout. It has a `plugin.json` with activation keywords, an `mcp.json` for the stdio server, and a `hibeam-boards` skill made from the `#mcp` steering doc. Inside the repo, `.kiro/settings/mcp.json` and `#mcp` already do this job. The power is how the same tools reach a workspace that isn't this repo, and it loads only when a board is asked for.
-- **Checked:** the power's entry point answers the MCP handshake and lists all 18 tools.
+- **Checked:** `power-hibeam/server.mjs` is a self-contained esbuild bundle (`npm run build:power`). Copied alone into an empty folder, with no `node_modules`, it answers the MCP handshake and lists all 18 tools. `tests/power-bundle.test.mjs` checks this. Run against hibeam.somab.dev with no account set, it started a demo account, listed the boards and sources, and generated a draft.
 
 ## Other AI tools we used
 

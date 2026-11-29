@@ -1,28 +1,70 @@
 # HiBeam Kiro power
 
-This folder packages HiBeam's MCP server and the know-how for using it as a [Kiro power](https://kiro.dev/docs/powers/). It uses the Agent Plugins layout that Kiro recommends for new powers:
+Build, check and share live dashboards from Kiro, using data in awkward places: spreadsheets, log files, Prometheus, SQL, JSON/REST APIs and scraped pages.
 
-| File | What it is |
-|---|---|
-| `plugin.json` | The manifest: name, description, and the keywords that activate the power ("dashboard", "status page", "kpi", ...) |
-| `mcp.json` | Starts the `hibeam` MCP server over stdio |
-| `server.mjs` | A small entry point that runs the real server, [`mcp/hibeam-server.mjs`](../mcp/hibeam-server.mjs), in place |
-| `skills/hibeam-boards/SKILL.md` | The build → look → fix loop, the rules that keep the numbers right, and the widget settings worth knowing |
+A lot of useful data never makes it onto a dashboard: a budget in a spreadsheet, an nginx access log, a Prometheus endpoint on a homelab box, a JSON API with no UI. Getting a readable board out of it usually means setting up Grafana or Metabase, writing queries, and placing every chart by hand. This power gives Kiro 18 [HiBeam](https://hibeam.somab.dev) tools for that whole job. It connects a source, reads the real rows, drafts a board with HiBeam's rule-based generator, then screenshots the board so the agent can see what reads badly and fix it. When it's done, the agent can share a public link.
 
-The workspace setup in `.kiro/` (`settings/mcp.json` plus the `#mcp` steering doc) only works inside this repo. The power carries the same tools and guidance into any Kiro workspace. Because the activation keywords decide when it loads, it doesn't take up context until someone asks for a board.
+It activates when you ask for a dashboard, status page, KPI board or similar, so it takes up no context until then.
 
 ## Install
 
-1. Clone the repo and run `npm install` at its root. The server uses the repo's dependencies and its dashboard generator. For `screenshot_dashboard`, also run `npx playwright install --only-shell chromium` once.
-2. Copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best). Start HiBeam with `npm run serve`.
-3. In Kiro, open the **Powers** panel and choose **Add Custom Power** → **Import power from a folder**. Pick this `power-hibeam/` folder, then **Install**.
-4. Ask for something it covers, like "make me a status page from my metrics source", and Kiro activates the power.
+In Kiro, open the **Powers** panel, choose **Add Custom Power**, then **Import power from GitHub**, and paste:
 
-If you also have the workspace server from `.kiro/settings/mcp.json` turned on, switch one of them off so the tools don't show up twice.
+```
+https://github.com/Samsong1018/HiBeam/tree/main/power-hibeam
+```
 
-If Kiro copies the power folder somewhere else when it installs it, `server.mjs` can't find `../mcp/hibeam-server.mjs`. It says so on stderr. Set `HIBEAM_SERVER` to the absolute path of `mcp/hibeam-server.mjs` in your clone.
+The folder is self-contained. `server.mjs` is the MCP server already bundled with everything it needs, so there's no clone and no `npm install`. You need Node.js 20 or newer.
 
-## Checked so far
+Then ask for something, like "make me a status page from the server metrics source". To try it without data of your own, ask "what dashboards do I have?".
 
-- `node power-hibeam/server.mjs` answers the MCP `initialize` handshake and lists all 18 tools.
-- **Not checked yet:** loading it through Kiro's Powers panel. That costs about one credit.
+### Account
+
+With nothing configured, the tools use a **24-hour demo account** on hibeam.somab.dev. It comes with sample sources (spreadsheets, a web access log, server metrics) and two example boards. Everything in it is deleted after a day.
+
+To use your own account, [sign up](https://hibeam.somab.dev/login) and create `~/.config/hibeam/mcp.env`:
+
+```
+HIBEAM_USERNAME=your-username
+HIBEAM_PASSWORD=your-password
+```
+
+Environment variables with the same names also work and take precedence. To use your own HiBeam server, also set `HIBEAM_BASE_URL` (for example `http://localhost:8000`). A dedicated account for the agent is a good idea.
+
+### Screenshots (optional)
+
+`screenshot_dashboard` renders a board in headless Chromium so the agent can check its own work. It needs Playwright, installed once:
+
+```
+npm install -g playwright && npx playwright install --only-shell chromium
+```
+
+Every other tool works without it. If it's missing, the tool says what to run.
+
+## What's in the folder
+
+| File | What it is |
+|---|---|
+| `plugin.json` | The manifest: name, description, and the keywords that activate the power |
+| `mcp.json` | Starts the `hibeam` MCP server over stdio |
+| `server.mjs` | The MCP server, bundled. Generated from [`mcp/hibeam-server.mjs`](../mcp/hibeam-server.mjs) by `npm run build:power`. Don't edit it by hand. |
+| `skills/hibeam-boards/SKILL.md` | The build, look, fix loop, the rules that keep the numbers right, and the widget settings worth knowing |
+| `icon.svg`, `icon.png` | The logo |
+
+## Tools
+
+Sources: `list_sources`, `create_source`, `test_source`, `preview_source`, `upload_source_file`, `delete_source`.
+Dashboards: `list_dashboards`, `get_dashboard`, `get_dashboard_definition`, `get_dashboard_data`, `create_dashboard`, `update_dashboard`, `generate_dashboard`, `delete_dashboard`, `set_dashboard_visibility`, `get_public_dashboard_data`, `screenshot_dashboard`.
+Other: `hibeam_status` shows the server and account in use.
+
+## Privacy
+
+The power runs on your machine and talks only to the HiBeam server it's pointed at. See the [Privacy Policy](https://github.com/Samsong1018/HiBeam/blob/main/PRIVACY.md).
+
+## Support
+
+Report bugs or ask questions at [github.com/Samsong1018/HiBeam/issues](https://github.com/Samsong1018/HiBeam/issues).
+
+## License
+
+[MIT](../LICENSE)
