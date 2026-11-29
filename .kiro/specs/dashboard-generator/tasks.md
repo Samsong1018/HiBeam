@@ -111,4 +111,4 @@ JavaScript ES modules in the browser editor, no build step. The pure `generator.
     - _Requirements: 5.1_
 
 - [x] 8. Final checkpoint: `npm test` passes; browser check with stubbed `/api/*` covers generate with a failing source, newest-first line order, undo/redo, replace confirm both ways, append default, keyboard guard, Escape/focus, empty state and "+ Add source"
-- [ ] 9. Manual check against the live backend: generate once from each of the six source types on a real account
+- [x] 9. Manual check against the live backend: generate once from each of the six source types on a real account

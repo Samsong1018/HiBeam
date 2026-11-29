@@ -60,6 +60,13 @@ function ByUser(pReq)
   return pReq.userId != null ? `user:${pReq.userId}` : ipKeyGenerator(pReq.ip);
 }
 
+// Push limits key on the source id from the route. The ingest router puts it on req.sourceId only
+// after the token has been checked.
+function BySource(pReq)
+{
+  return pReq.sourceId != null ? `source:${pReq.sourceId}` : ipKeyGenerator(pReq.ip);
+}
+
 /*
   Limits, per window:
     login            30 / 15 min / IP    on top of the per-account lockout
@@ -67,7 +74,16 @@ function ByUser(pReq)
     sourceFetch     120 / min / user     source test + preview, owner dashboard data. These make
                                           the server fetch a user-chosen URL, so cap them.
     publicDashboards 120 / min / IP      anonymous share links (data is also cached 15s)
+    ingestFailures    30 / min / IP      push endpoint: counts failed authentications only, so a
+                                          valid token never adds to it. Once an address is at the
+                                          limit the route answers 429 before any lookup, and that
+                                          refuses a valid token from that address too
+    ingest            12 / min / source  push endpoint, after the token is checked. Only callers
+                                          that hold the token can spend it, so a stranger sending
+                                          bad tokens can't lock a real agent out.
 */
+const INGEST_FAILURES_PER_MINUTE = 30;
+const INGEST_PER_SOURCE_PER_MINUTE = 12;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const CROSS_ORIGIN = 'Cross-origin request refused';
 
@@ -102,6 +118,9 @@ function CreateLimiters()
     authSensitive: Limiter({ windowMs: 15 * MINUTE, limit: 10 }),
     sourceFetch: Limiter({ windowMs: MINUTE, limit: 120, keyGenerator: ByUser }),
     publicDashboards: Limiter({ windowMs: MINUTE, limit: 120 }),
+    // keyed exactly as routes/ingest.js reads it back with getKey(ipKeyGenerator(req.ip))
+    ingestFailures: Limiter({ windowMs: MINUTE, limit: INGEST_FAILURES_PER_MINUTE, keyGenerator: (pReq) => ipKeyGenerator(pReq.ip) }),
+    ingest: Limiter({ windowMs: MINUTE, limit: INGEST_PER_SOURCE_PER_MINUTE, keyGenerator: BySource }),
   };
 }
 
@@ -117,4 +136,12 @@ function TrustProxySetting(pValue)
   return pValue;
 }
 
-module.exports = { SecurityHeaders, CreateLimiters, TrustProxySetting, TOO_MANY, sameOriginWrites: SameOriginWrites };
+module.exports = {
+  SecurityHeaders,
+  CreateLimiters,
+  TrustProxySetting,
+  TOO_MANY,
+  INGEST_FAILURES_PER_MINUTE,
+  INGEST_PER_SOURCE_PER_MINUTE,
+  sameOriginWrites: SameOriginWrites,
+};

@@ -109,6 +109,8 @@ function createApiClient({ fetchImpl = globalThis.fetch, baseUrl = `` } = {})
         listSources: () => request(`GET`, `/api/sources`),
         createSource: (pBody) => request(`POST`, `/api/sources`, pBody),
         deleteSource: (pId) => request(`DELETE`, `/api/sources/${enc(pId)}`),
+        // Push sources: a new token (returned once as { token }); the old one stops working.
+        regenerateSourceToken: (pId) => request(`POST`, `/api/sources/${enc(pId)}/token`),
         // Raw .xlsx/.csv bytes for an excel source (replaces the stored workbook).
         replaceSourceFile: (pId, pFile) => request(`PUT`, `/api/sources/${enc(pId)}/file`, undefined,
             { rawBody: pFile, contentType: pFile && pFile.type && pFile.type !== `application/json` ? pFile.type : `application/octet-stream` }),

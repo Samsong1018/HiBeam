@@ -16,7 +16,7 @@ To see the agent side (Kiro building a board through the MCP server), see [MCP](
 
 **You don't build the board. The agent does.** Point Kiro at your data and HiBeam's MCP server lets it connect the sources, read the real rows, and draft a board. HiBeam's rule-based generator gives a reason for every widget ("`cpuPct` is a rate, so show the latest value, never a sum"). Then it screenshots the rendered board itself and fixes what reads badly. The board it saves is plain JSON you can review like code. Both applications in this repo were built that way, one prompt each.
 
-Underneath is an ordinary dashboard tool you can also drive by hand: accounts, eight source types, a drag-and-drop editor, a read-only viewer, public links, and PNG/PDF export. Two very different applications are built on top of it, in [`APP1/`](APP1/) and [`APP2/`](APP2/), with no changes to the skeleton.
+Underneath is an ordinary dashboard tool you can also drive by hand: accounts, nine source types, a drag-and-drop editor, a read-only viewer, public links, and PNG/PDF export. Two very different applications are built on top of it, in [`APP1/`](APP1/) and [`APP2/`](APP2/), with no changes to the skeleton.
 
 **Who it's for:** anyone whose numbers live somewhere awkward and who wants them on one page without building a BI stack. That might be a developer watching their own server, someone in an office turning a weekly spreadsheet into a report, or someone tracking their own budget. If your data comes from an API, a database, a log, a web page or a spreadsheet, you can put it on a board, share a link to it, or export it as a PDF.
 
@@ -60,7 +60,7 @@ If you already run Prometheus, use Grafana. If your company's data lives in a wa
 
 | Extension point | Where | What an app adds there |
 |---|---|---|
-| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 8 source types at its own data. A new type is one connector file |
+| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 9 source types at its own data. A new type is one connector file |
 | Widgets | `Web/frontend/scripts/editor/widget-types.js` | Nothing, usually. A new widget is a registry entry plus a renderer |
 | Boards | A `dashboard.template.json` | The layout, with `{{placeholder}}` slots instead of source ids |
 | Automation | The REST API, or the MCP server in `mcp/` | Scripts or an agent that create sources, upload files and rewrite boards |
@@ -105,6 +105,26 @@ Every source is fetched server-side, so credentials never reach the browser.
 | Excel / CSV | An uploaded `.xlsx` or `.csv` up to 5 MB. **Replace file** swaps in next month's workbook without rebinding any widget |
 | CSV link | A CSV by URL, such as a Google Sheets "Publish to web" link. Up to 3 redirects, each one checked against the same private-network block |
 | Prometheus | A PromQL query, as the current value or a 1h / 6h / 24h range with one column per series |
+| Push | Your server sends its rows to HiBeam, so nothing has to be reachable from outside. See [Push sources](#push-sources) |
+
+### Push sources
+Every other live source is pulled: HiBeam fetches a URL, so the machine behind it needs a public address. A **push source** turns that round. Add one in the editor (**Connect a source**, **Push**) and HiBeam shows you an endpoint and a token, once. Your machine then makes an outbound `POST` of its current rows, and the board reads them like any other source. Nothing is opened on your network.
+
+```bash
+export HIBEAM_PUSH_TOKEN=<the token HiBeam showed you>
+curl -X POST 'https://your-hibeam.example/api/ingest/<source id>' \
+  -H "Authorization: Bearer $HIBEAM_PUSH_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"rows":[{"host":"box-1","cpuPct":12.5}]}'
+```
+
+- **The latest push is the data.** Each push replaces the last one, so there is no history and nothing to trim. Send the full set of rows every time.
+- **Rows are flat.** An array of objects whose values are strings, numbers, booleans or null. At most 100 rows and 50 columns, in a body of at most 256 KB. 100 is the most rows any source gives a board, so a push is refused rather than accepted and then cut. Over any limit is a `400` (or `413` for size) and nothing is stored. Nothing is truncated.
+- **Each row gets a `received_at` column** with the time the server got the push, so the "gone quiet" check fades a widget when its machine stops pushing. `received_at` is reserved.
+- **The token goes in the header, never the URL**, so it can't end up in an access log. HiBeam keeps only its SHA-256 hash. **Regenerate token** in the sources list makes a new one and the old one stops working at once.
+- **A wrong token, an unknown id and a source that isn't a push source all get the same `401`**, so the endpoint can't be used to find out which ids exist. A source takes about 12 pushes a minute, and failed requests are limited per IP.
+
+[`APP1/`](APP1/) uses it: `node APP1/agent/agent.mjs --push <url>` pushes the agent's readings instead of serving them. The details are in the [APP1 README](APP1/README.md#push-mode-no-public-address).
 
 ### Editor
 Drag-and-drop grid with **line, bar, pie, KPI, gauge, uptime strip, table, text, and label** widgets. Autosave, undo/redo, per-widget refresh intervals, and a live preview link.
@@ -158,6 +178,7 @@ Kiro built the core: the auth backend task by task from its spec, the dashboard 
 |------|----------------|--------|
 | [`auth-account-endpoints`](.kiro/specs/auth-account-endpoints/) | Sign-up, login, sessions, lockout, account management, and the static-file allowlist. 18 requirements and 22 numbered correctness properties | Built. 13 of the properties have their own `tests/auth-p*.test.mjs` suite |
 | [`dashboard-generator`](.kiro/specs/dashboard-generator/) | A generator that looks at a source's rows, works out each field's type, and proposes a full dashboard layout | Built. 11 properties in `tests/generator-p*.test.mjs`, plus unit tests on the real APP1/APP2 data |
+| [`push-source`](.kiro/specs/push-source/) | Push sources: an ingest endpoint with a bearer token, hard limits, and an APP1 agent that pushes instead of being fetched | Built and tested. 4 properties in `tests/push-source-p*.test.mjs`. Not deployed yet: it needs a security review and the `003_push_sources.sql` migration first |
 | [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties in `tests/app2-import-p*.test.mjs`, plus a live run against HiBeam that ended in a PDF export |
 
 The auth spec is where property-based testing paid off. Each property in `design.md` maps to a `fast-check` test, and one of them found an input that crashed the error handler, which the hand-written unit tests had missed.
@@ -209,11 +230,13 @@ This is how both applications were made. For each one, Kiro created and tested t
 
 The same tools work on any dashboard, so you can also ask Kiro things like "what is my CPU board showing right now?"
 
-To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
+To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. With no account set, the server starts a 24-hour demo account instead, if the server you point it at has the demo turned on. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
 
 ### Power
 
-[`power-hibeam/`](power-hibeam/) packages the same MCP server as a **Kiro power** in the Agent Plugins layout: `plugin.json` with activation keywords ("dashboard", "status page", "kpi"...), an `mcp.json` that starts the server, and a `hibeam-boards` skill holding the build → look → fix loop and the rules that keep numbers right. The `.kiro/` setup only works inside this repo. The power carries the tools into any Kiro workspace, and it only loads when someone asks for a board. Install it from the Powers panel with **Add Custom Power → Import power from a folder**. Details are in [`power-hibeam/README.md`](power-hibeam/README.md).
+[`power-hibeam/`](power-hibeam/) packages the same MCP server as a **Kiro power** in the Agent Plugins layout: `plugin.json` with activation keywords ("dashboard", "status page", "kpi"...), an `mcp.json` that starts the server, and a `hibeam-boards` skill holding the build → look → fix loop and the rules that keep numbers right. The `.kiro/` setup only works inside this repo. The power carries the tools into any Kiro workspace, and it only loads when someone asks for a board.
+
+The folder is self-contained. `npm run build:power` bundles the server, the dashboard generator and their packages into `power-hibeam/server.mjs` with esbuild, and `tests/power-bundle.test.mjs` fails if that bundle is stale or reaches outside the folder. The bundled server points at hibeam.somab.dev, and with no account configured it uses a 24-hour demo account, so the tools work as soon as it's installed. Install it from the Powers panel by importing `https://github.com/Samsong1018/HiBeam/tree/main/power-hibeam`. Details are in [`power-hibeam/README.md`](power-hibeam/README.md).
 
 ---
 
@@ -291,18 +314,21 @@ mysql -h 127.0.0.1 -u <user> -p <database> < Web/backend/db/schema.sql
 ```bash
 mysql -h 127.0.0.1 -u <user> -p <database> < Web/backend/db/migrations/001_dashboard_visibility.sql
 mysql -h 127.0.0.1 -u <user> -p <database> < Web/backend/db/migrations/002_source_files.sql
+mysql -h 127.0.0.1 -u <user> -p <database> < Web/backend/db/migrations/003_push_sources.sql
 ```
 
 | Migration | Adds | Needed for |
 |-----------|------|------------|
 | `001_dashboard_visibility.sql` | `dashboards.is_public` | Public / private sharing |
 | `002_source_files.sql` | `sources.file_data` | Spreadsheet uploads |
+| `003_push_sources.sql` | `sources.push_token_hash`, `push_data`, `push_received_at` | Push sources |
 
 To check whether a migration has already been applied:
 
 ```sql
 SHOW COLUMNS FROM dashboards LIKE 'is_public';
 SHOW COLUMNS FROM sources LIKE 'file_data';
+SHOW COLUMNS FROM sources LIKE 'push_token_hash';
 ```
 
 A row in the result means it's applied. Running a migration twice fails with "Duplicate column name" — harmless.
@@ -323,7 +349,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database — they use in-memory fakes. There are 370 of them, and 64 checks are `fast-check` properties. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database — they use in-memory fakes. There are 468 of them, and 77 checks are `fast-check` properties. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 
@@ -353,7 +379,9 @@ Web/
     style/
 mcp/
   hibeam-server.mjs        MCP server that lets Kiro read and build sources and dashboards
-power-hibeam/              The MCP server packaged as a Kiro power, with its skill
+power-hibeam/              The MCP server bundled as a self-contained Kiro power, with its skill
+tools/build-power.mjs      Rebuilds power-hibeam/server.mjs (npm run build:power)
+PRIVACY.md                 Privacy policy for the hosted site and the power
 tests/                     node:test suites
 .kiro/                     Specs, steering, hooks, agents, a skill, and the MCP config
 APP1/                      Homelab Ops: metrics agent, deploy configs, setup script, dashboard template
@@ -373,7 +401,8 @@ All responses follow the same envelope: `{ "success": true, "data": … }` or `{
 | Auth | `POST /api/auth/signup` `/login` `/logout` `/forgot-password` `/reset-password` | — |
 | Account | `GET/DELETE /api/account` · `PATCH /profile` `/preferences` · `PUT/GET/DELETE /avatar` · `POST /password` `/email` `/sessions/revoke-all` | session |
 | Email confirm | `GET /api/account/email/confirm?token=` | token |
-| Sources | `GET/POST /api/sources` · `DELETE /:id` · `POST /:id/test` · `GET /:id/preview` · `PUT /:id/file` | session |
+| Sources | `GET/POST /api/sources` · `DELETE /:id` · `POST /:id/test` · `GET /:id/preview` · `PUT /:id/file` · `POST /:id/token` (push sources: a new token) | session |
+| Ingest | `POST /api/ingest/:sourceId` with `Authorization: Bearer <token>` and `{ "rows": [...] }` | push token |
 | Dashboards | `GET/POST /api/dashboards` · `GET/PATCH/DELETE /:id` · `PATCH /:id/visibility` · `GET /:id/data` | session |
 | Public dashboards | `GET /api/public/dashboards/:id` · `GET /:id/data` | — |
 | Demo | `GET /api/demo` (showcase boards) · `POST /api/demo` (start a demo account) | — |
@@ -389,11 +418,19 @@ All responses follow the same envelope: `{ "success": true, "data": … }` or `{
 - Source fetches block private and internal addresses and pin the connection to the resolved IP, so a source URL can't be redirected to the server's internal network (SSRF protection).
 - SQL sources run in a read-only transaction with a timeout and a 100-row cap.
 - Log sources accept a URL, never a file path on the server.
+- Push sources authenticate with a random 256-bit token sent in a header. Only its SHA-256 hash is stored, it's compared in constant time, and it's shown once. A push is capped at 256 KB, 100 rows and 50 columns, replaces the previous one, and is rate-limited per source (12 a minute, spent only by callers who hold the token) and per IP for failed tokens (30 a minute; an address over that gets a `429` before any database lookup, valid token or not, until the minute is up). Every failure to authenticate is the same `401`, and the token is checked before the body is read. A push source never makes a request, so it has no SSRF surface.
 - Public dashboards only send the columns their widgets actually display. A table set to show all columns exposes all of them.
 - Demo accounts use a reserved `.invalid` email and a password hash that can never match, so nobody can log in to one, change its password or email, or send mail through it. They're capped at 200 at a time and deleted with everything they own 24 hours after they're made. At the cap, a new demo replaces the oldest one that's at least an hour old, so filling the cap can't lock other visitors out.
 - Rate limits (per IP unless noted): login 30 / 15 min; signup, demo start, forgot-password and reset-password 10 / 15 min combined; source test/preview and dashboard data 120 / min per user; public dashboards 120 / min. Over the limit returns 429.
 - Security headers via `helmet`, including a CSP that permits scripts only from the app origin and jsDelivr.
 - Expired sessions, used or expired tokens, and old login-attempt records are pruned at startup and then every hour.
+
+---
+
+## Privacy and support
+
+- [Privacy Policy](PRIVACY.md): what the hosted site and the Kiro power store and send.
+- Bugs and questions: [github.com/Samsong1018/HiBeam/issues](https://github.com/Samsong1018/HiBeam/issues).
 
 ---
 

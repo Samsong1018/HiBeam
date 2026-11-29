@@ -7,12 +7,17 @@
 // Transport: stdio (Kiro launches this as a subprocess, see
 // .kiro/settings/mcp.json)
 //
-// Config (env vars, read from mcp/.env or the launching environment;
-// real environment variables win over the file):
-//   HIBEAM_BASE_URL   Base URL of your running HiBeam server.
-//                     Defaults to http://localhost:8000
+// Config (env vars, read from the launching environment, then mcp/.env
+// next to this file, then ~/.config/hibeam/mcp.env; earlier ones win):
+//   HIBEAM_BASE_URL   Base URL of the HiBeam server. Defaults to
+//                     http://localhost:8000 here; the bundled Kiro power
+//                     defaults to the public site, https://hibeam.somab.dev
 //   HIBEAM_USERNAME   Username or email to log in with
 //   HIBEAM_PASSWORD   Password to log in with
+//
+// With no username and password set, the server starts a throwaway demo
+// account instead (POST /api/demo: 24 hours, seeded with the showcase
+// boards), so the tools work straight after installing.
 //
 // The server logs in on the first tool call and re-auths on 401, so it
 // starts fine even when HiBeam isn't running yet.
@@ -24,29 +29,38 @@ import { z } from 'zod';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import os from 'node:os';
 import fs from 'node:fs/promises';
 import { generateDashboard, explainSection } from '../Web/frontend/scripts/editor/generator.js';
 import { newDashboard } from '../Web/frontend/scripts/editor/model.js';
 import { ScreenshotBoard } from './screenshot.mjs';
 
 // quiet: dotenv logs to stdout otherwise, which would corrupt the MCP stdio stream
-dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '.env'), quiet: true });
+dotenv.config({
+    path: [
+        path.join(path.dirname(fileURLToPath(import.meta.url)), '.env'),
+        path.join(os.homedir(), '.config', 'hibeam', 'mcp.env'),
+    ],
+    quiet: true,
+});
 
 // ------------------------------------------------------------
 // Config
 // ------------------------------------------------------------
 
-const _baseUrl = (process.env.HIBEAM_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+// The power bundle (tools/build-power.mjs) defines __HIBEAM_DEFAULT_URL__ as the public site
+const DEFAULT_BASE_URL = typeof __HIBEAM_DEFAULT_URL__ === 'string' ? __HIBEAM_DEFAULT_URL__ : 'http://localhost:8000';
+const _baseUrl = (process.env.HIBEAM_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
 const _username = process.env.HIBEAM_USERNAME || '';
 const _password = process.env.HIBEAM_PASSWORD || '';
+const _useDemo = !_username || !_password;
 
-if (!_username || !_password)
+if (_useDemo)
 {
     process.stderr.write(
-        '[hibeam-mcp] HIBEAM_USERNAME and HIBEAM_PASSWORD must be set.\n'
-        + '             Copy mcp/.env.example to mcp/.env and fill them in.\n'
+        '[hibeam-mcp] No HIBEAM_USERNAME/HIBEAM_PASSWORD set, so tools will use a 24-hour demo account.\n'
+        + '             To use your own account, set them in the environment or in ~/.config/hibeam/mcp.env.\n'
     );
-    process.exit(1);
 }
 
 // ------------------------------------------------------------
@@ -55,8 +69,35 @@ if (!_username || !_password)
 
 let _sessionCookie = null;
 
+function SessionCookieFrom(pRes)
+{
+    const tmpSetCookie = pRes.headers.get('set-cookie') || '';
+    const tmpMatch = tmpSetCookie.match(/(?:^|,\s*)sid=([^;,]+)/i);
+    return tmpMatch ? `sid=${tmpMatch[1]}` : null;
+}
+
+// No account configured: start a throwaway demo account (seeded with the showcase boards).
+// When it expires the next call gets a 401 and this runs again with a fresh one.
+async function StartDemo()
+{
+    const tmpRes = await fetch(`${_baseUrl}/api/demo`, { method: 'POST' });
+    if (!tmpRes.ok)
+    {
+        const tmpBody = await tmpRes.text().catch(() => '');
+        throw new Error(
+            `No HiBeam account is set and a demo account could not be started (${tmpRes.status}): ${tmpBody}\n`
+            + 'Set HIBEAM_USERNAME and HIBEAM_PASSWORD (environment or ~/.config/hibeam/mcp.env) to use your own account.'
+        );
+    }
+    _sessionCookie = SessionCookieFrom(tmpRes);
+    if (!_sessionCookie) throw new Error('HiBeam started a demo account but returned no session cookie.');
+    process.stderr.write(`[hibeam-mcp] Using a 24-hour demo account on ${_baseUrl}\n`);
+}
+
 async function Login()
 {
+    if (_useDemo) return StartDemo();
+
     const tmpRes = await fetch(`${_baseUrl}/api/auth/login`,
     {
         method: 'POST',
@@ -70,15 +111,11 @@ async function Login()
         throw new Error(`HiBeam login failed (${tmpRes.status}): ${tmpBody}`);
     }
 
-    // Extract the sid cookie from Set-Cookie
-    const tmpSetCookie = tmpRes.headers.get('set-cookie') || '';
-    const tmpMatch = tmpSetCookie.match(/(?:^|,\s*)sid=([^;,]+)/i);
-    if (!tmpMatch)
+    _sessionCookie = SessionCookieFrom(tmpRes);
+    if (!_sessionCookie)
     {
         throw new Error('HiBeam login succeeded but no session cookie was returned.');
     }
-
-    _sessionCookie = `sid=${tmpMatch[1]}`;
     process.stderr.write(`[hibeam-mcp] Logged in as ${_username}\n`);
 }
 
@@ -672,7 +709,7 @@ _server.tool(
 
 _server.tool(
     'hibeam_status',
-    'Check whether the HiBeam server is reachable and return the configured base URL.',
+    'Check whether the HiBeam server is reachable, and show the base URL and which account the tools use.',
     {},
     async () =>
     {
@@ -680,7 +717,10 @@ _server.tool(
         {
             // The root redirects to home.html — a 200 or 302 both mean the server is up.
             const tmpRes = await fetch(`${_baseUrl}/`, { redirect: 'manual' });
-            return TextResult(`HiBeam is reachable at ${_baseUrl} (HTTP ${tmpRes.status})`);
+            const tmpAccount = _useDemo
+                ? 'Account: a 24-hour demo account (no HIBEAM_USERNAME/HIBEAM_PASSWORD set). Boards made here are deleted when it expires.'
+                : `Account: ${_username}`;
+            return TextResult(`HiBeam is reachable at ${_baseUrl} (HTTP ${tmpRes.status})\n${tmpAccount}`);
         }
         catch (pErr)
         {

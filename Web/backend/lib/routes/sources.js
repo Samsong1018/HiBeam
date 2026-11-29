@@ -10,6 +10,7 @@ const { toSourceView } = require('../views');
 const NOT_FOUND = 'Not found';
 const BAD_ID = 'Invalid id';
 const UNREACHABLE = 'Source unreachable';
+const NOT_PUSH = 'Only push sources have a token';
 const UPLOAD_ERRORS = {
   missing: 'File is missing',
   too_large: 'File is too large (maximum 5 MB)',
@@ -22,12 +23,18 @@ function NewSourceId()
   return `src_${crypto.randomBytes(12).toString('base64url')}`;
 }
 
+// Stored in key_enc / key_last4 for a push source: both columns are NOT NULL, and neither may
+// carry any part of the token.
+const PUSH_KEY = '{}';
+const PUSH_LAST4 = '----';
+
 // deps (all optional; defaults load the real modules):
 //   sources        repo with list/get/getWithKey/create/setStatus/remove (owner-scoped)
 //   cryptoBox      { encryptKey, last4 }
 //   connector      { testSource, previewSource }
 //   newId          () => string, id generator
 //   spreadsheet    { CheckUpload, MAX_FILE_BYTES }
+//   tokens         { createToken }  push source tokens (default lib/tokens)
 function CreateSourcesRouter(pDeps)
 {
   const tmpDeps = pDeps || {};
@@ -35,6 +42,7 @@ function CreateSourcesRouter(pDeps)
   const tmpBox = tmpDeps.cryptoBox || require('../crypto-box');
   const tmpConnector = tmpDeps.connector || require('../source-connector');
   const tmpNewId = tmpDeps.newId || NewSourceId;
+  const tmpTokens = tmpDeps.tokens || require('../tokens');
   const tmpSheet = tmpDeps.spreadsheet || require('../connectors/spreadsheet');
   const tmpRawParser = express.raw({ type: () => true, limit: tmpSheet.MAX_FILE_BYTES });
   const tmpRouter = express.Router();
@@ -68,6 +76,20 @@ function CreateSourcesRouter(pDeps)
       return fail(pRes, 409, `Source limit reached (${MAX_SOURCES_PER_USER}). Delete one to make room.`);
     }
     const tmpId = tmpNewId();
+    if (tmpInput.type === 'push')
+    {
+      // The one time the token exists in plain text: in this response. Only its hash is stored.
+      const tmpMade = tmpTokens.createToken();
+      await tmpSources.createPush(pReq.userId, {
+        id: tmpId,
+        name: tmpInput.name,
+        keyEnc: tmpBox.encryptKey(PUSH_KEY),
+        keyLast4: PUSH_LAST4,
+        tokenHash: tmpMade.tokenHash
+      });
+      pRes.set('Cache-Control', 'no-store');
+      return ok(pRes, 201, { id: tmpId, token: tmpMade.token });
+    }
     await tmpSources.create(pReq.userId, {
       id: tmpId,
       name: tmpInput.name,
@@ -104,6 +126,19 @@ function CreateSourcesRouter(pDeps)
     const tmpSaved = await tmpSources.setFile(pReq.userId, pReq.params.id, tmpBody);
     if (!tmpSaved) return fail(pRes, 404, NOT_FOUND);
     return ok(pRes, 200, { bytes: tmpBody.length });
+  });
+
+  // POST /api/sources/:id/token  a new token for a push source. The old one stops working at once.
+  tmpRouter.post('/:id/token', async (pReq, pRes) =>
+  {
+    const tmpRow = await tmpSources.get(pReq.userId, pReq.params.id);
+    if (!tmpRow) return fail(pRes, 404, NOT_FOUND);
+    if (tmpRow.type !== 'push') return fail(pRes, 400, NOT_PUSH);
+    const tmpMade = tmpTokens.createToken();
+    const tmpSaved = await tmpSources.setPushToken(pReq.userId, pReq.params.id, tmpMade.tokenHash);
+    if (!tmpSaved) return fail(pRes, 404, NOT_FOUND);
+    pRes.set('Cache-Control', 'no-store');
+    return ok(pRes, 200, { token: tmpMade.token });
   });
 
   tmpRouter.post('/:id/test', async (pReq, pRes) =>

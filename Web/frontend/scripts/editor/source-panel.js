@@ -8,6 +8,7 @@
 import { h, clear, toast, setLoading } from './dom.js';
 import { SOURCE_TYPES, SOURCE_TYPE_BY_ID } from './source-types.js';
 import { SPREADSHEET_ACCEPT, MAX_SOURCE_FILE_BYTES as MAX_FILE_BYTES, checkSpreadsheetFile } from './source-file.js';
+import { ingestUrl, curlExample } from './push-help.js';
 
 const MAX_NAME = 60;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -29,6 +30,34 @@ function replaceIcon() {
   path.setAttribute('stroke-linejoin', 'round');
   svg.append(path);
   return svg;
+}
+
+// small "key" for the Regenerate token button
+function keyIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M6.5 9.5a3.5 3.5 0 1 1 1.2-1.2L13.25 13.25M10.5 10.5l1.5 1.5M11.75 9.25 13.25 10.75');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.5');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(`${label} copied`);
+  } catch (err) {
+    toast('Couldn\'t copy. Select the text and copy it by hand.', true);
+  }
 }
 
 function isHttpUrl(value) {
@@ -89,6 +118,13 @@ export function createSourcePanel({ listEl, addButton, dialog, registry, store, 
           h('span', { class: 'side-source-meta' }, meta)),
         h('span', { class: 'side-source-actions' },
           source.type === 'excel' && replaceControl(source, busy),
+          source.type === 'push' && h('button', {
+            type: 'button',
+            class: 'side-source-replace',
+            'aria-label': `Regenerate token for ${source.name}`,
+            title: 'Regenerate token',
+            onclick: () => regenerateToken(source),
+          }, keyIcon()),
           h('button', { type: 'button', class: 'side-source-remove', 'aria-label': `Remove ${source.name}`, onclick: () => remove(source) }, '×'))));
     });
     if (refocusId) {
@@ -148,6 +184,83 @@ export function createSourcePanel({ listEl, addButton, dialog, registry, store, 
     }
   }
 
+  // ----------------------------------------------------------
+  // Push sources: the token is shown once, here, and never kept
+  // ----------------------------------------------------------
+  let dismissReveal = null; // set while the token panel is open
+  let submitting = false; // a source is being created; the dialog can't be dismissed meanwhile
+
+  function copyField(id, label, value, buttonLabel) {
+    // value is set as a property after creation, so it never becomes an attribute in the markup
+    const input = h('input', { id, type: 'text', readonly: true, value, spellcheck: 'false', autocomplete: 'off', class: 'push-value' });
+    return {
+      input,
+      row: h('div', { class: 'field' },
+        h('label', { for: id }, label),
+        h('div', { class: 'push-copy-row' },
+          input,
+          h('button', {
+            type: 'button',
+            class: 'btn btn-ghost',
+            'aria-label': `Copy ${buttonLabel.toLowerCase()}`,
+            onclick: () => copyText(input.value, buttonLabel),
+          }, 'Copy'))),
+    };
+  }
+
+  // Swaps the dialog body for the token panel. Resolves when the user is done with it. The token
+  // lives only in this input, and is cleared and removed on the way out.
+  function showReveal(source, token, heading) {
+    const url = ingestUrl(window.location.origin, source.id);
+    const urlField = copyField('push-url', 'Endpoint', url, 'Endpoint');
+    const tokenField = copyField('push-token', 'Token', token, 'Token');
+    const example = h('pre', { class: 'push-example', tabindex: '0', 'aria-label': 'Example request' }, curlExample(url));
+    const done = h('button', { type: 'button', class: 'btn btn-primary' }, 'I\'ve saved the token');
+    const panel = h('div', { class: 'modal-body push-reveal', role: 'group', 'aria-labelledby': 'push-reveal-title' },
+      h('div', {},
+        h('p', { class: 'eyebrow' }, source.name),
+        h('h2', { id: 'push-reveal-title' }, heading)),
+      h('p', { class: 'push-warning', role: 'note' }, 'Copy the token now. HiBeam keeps only a fingerprint of it, so it can\'t be shown again. If you lose it, regenerate it.'),
+      urlField.row,
+      tokenField.row,
+      h('p', { class: 'field-hint' }, 'Send the token in an Authorization header, not in the URL. Set it as HIBEAM_PUSH_TOKEN, then:'),
+      example,
+      h('div', { class: 'modal-actions' }, done));
+
+    form.hidden = true;
+    dialog.setAttribute('aria-labelledby', 'push-reveal-title');
+    dialog.append(panel);
+    if (!dialog.open) dialog.showModal();
+    tokenField.input.focus();
+    tokenField.input.select();
+
+    return new Promise((resolve) => {
+      dismissReveal = () => {
+        tokenField.input.value = '';
+        panel.remove();
+        form.hidden = false;
+        dialog.setAttribute('aria-labelledby', 'source-dialog-title');
+        dismissReveal = null;
+        resolve();
+      };
+      done.addEventListener('click', () => dismissReveal?.());
+    });
+  }
+
+  async function regenerateToken(source) {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(`Make a new token for "${source.name}"? The current one stops working right away, so whatever sends data with it will need the new one.`)) return;
+    let token;
+    try {
+      token = await registry.regenerateToken(source.id);
+    } catch (err) {
+      toast(err instanceof Error && err.message ? err.message : 'Couldn\'t make a new token', true);
+      return;
+    }
+    await showReveal(source, token, 'Your new token');
+    if (dialog.open) dialog.close();
+  }
+
   registry.subscribe(renderList);
   store.subscribe((next, prev) => { if (next.widgets !== prev.widgets) renderList(); });
 
@@ -179,6 +292,7 @@ export function createSourcePanel({ listEl, addButton, dialog, registry, store, 
       control(f),
       f.secret && h('p', { class: 'field-hint' }, 'Stored encrypted on the server. It never comes back to the browser.'),
       h('p', { class: 'field-error', dataset: { errorFor: `source-f-${f.name}` } }))));
+    if (type.note) fieldsEl.append(h('p', { class: 'field-hint' }, type.note));
   }
 
   function setError(input, msg) {
@@ -216,10 +330,36 @@ export function createSourcePanel({ listEl, addButton, dialog, registry, store, 
     resolveOpen = null;
   }
 
+  // Cancel, Escape and a click outside. Nothing closes while a source is being created, so a late
+  // answer can't reopen a dialog the user already dismissed. While the token panel is open, Escape
+  // closes the panel (which clears the token) and a click outside does nothing, so selecting text in
+  // the token field and letting go off the dialog can't wipe it.
+  function requestClose(viaBackdrop) {
+    if (submitting) return;
+    if (dismissReveal) {
+      if (!viaBackdrop) dismissReveal();
+      return;
+    }
+    close(null);
+  }
+
   typeGroup.addEventListener('change', renderFields);
-  dialog.querySelectorAll('[data-close-dialog]').forEach((btn) => btn.addEventListener('click', () => close(null)));
-  dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(null); });
+  dialog.querySelectorAll('[data-close-dialog]').forEach((btn) => btn.addEventListener('click', () => requestClose(false)));
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    requestClose(false);
+  });
+  // The browser can close a dialog itself (a second Escape without any interaction in between,
+  // for one); the token must go with it.
+  dialog.addEventListener('close', () => dismissReveal?.());
+  // A click only counts when it started on the backdrop too: a drag that begins in a field and ends
+  // outside also fires `click` on the dialog.
+  let pressedBackdrop = false;
+  dialog.addEventListener('mousedown', (e) => { pressedBackdrop = e.target === dialog; });
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog && pressedBackdrop) requestClose(true);
+    pressedBackdrop = false;
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -239,13 +379,17 @@ export function createSourcePanel({ listEl, addButton, dialog, registry, store, 
     const file = fileField ? fieldsEl.querySelector(`#source-f-${fileField.name}`).files[0] : undefined;
 
     setLoading(submitBtn, true);
+    submitting = true;
     try {
-      const created = await registry.add({ name: nameInput.value.trim(), type: currentType().id, config, file });
+      const { token, ...created } = await registry.add({ name: nameInput.value.trim(), type: currentType().id, config, file });
+      submitting = false;
       toast(`Connected ${created.name}`);
+      if (token) await showReveal(created, token, 'Your push token');
       close(created);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Couldn\'t connect that source', true);
     } finally {
+      submitting = false;
       setLoading(submitBtn, false);
     }
   });

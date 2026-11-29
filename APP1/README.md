@@ -27,6 +27,7 @@ This is the "technical user, live data" half of the Skeleton Crew pair. [APP2](.
 | `agent/.env.example` | Agent config |
 | `setup/setup.mjs` | One command from a running agent to a live board: sources, tests, board, optional public link |
 | `setup/plan.mjs` | The pure part of setup (source settings, template filling), covered by `tests/app1-setup.test.mjs` |
+| `agent/push.mjs` | Push mode: argument parsing, the https rule and the POST, covered by `tests/app1-push.test.mjs` |
 | `deploy/hibeam-agent.service` | systemd unit, sandboxed and read-only |
 | `deploy/nginx-agent.conf` | nginx `location` block that puts the agent behind your HTTPS site |
 | `deploy/caddy-agent.conf` | The same route for Caddy (what our demo server runs) |
@@ -53,9 +54,39 @@ Set `AGENT_MODE=demo` and the agent serves a homelab that doesn't exist: `crypt-
 
 Every value is a pure function of the clock. This is the mode for the judges' board and the demo video.
 
-HiBeam refuses to fetch from localhost or private addresses (that's its SSRF guard), so the agent has to be reachable at a public HTTPS URL. It listens on `127.0.0.1` and nginx proxies to it, so the only way in is through your TLS site with the token.
+HiBeam refuses to fetch from localhost or private addresses (that's its SSRF guard), so in the default mode the agent has to be reachable at a public HTTPS URL. It listens on `127.0.0.1` and nginx proxies to it, so the only way in is through your TLS site with the token. If you'd rather not expose anything, use [push mode](#push-mode-no-public-address).
 
 History lives in memory, so it starts empty when the agent restarts and fills back up at one point per `SAMPLE_SECONDS`.
+
+## Push mode (no public address)
+
+The agent can send its readings out instead of waiting to be fetched. It opens no port, so you don't need nginx, a certificate or a public name for it. Only outbound HTTPS is used.
+
+1. In HiBeam, open the editor, click **Connect a source**, pick **Push**, and name it (for example `homelab history`). Copy the endpoint and the token. The token is shown once.
+2. On the server:
+
+   ```bash
+   HIBEAM_PUSH_TOKEN='<the token>' node agent/agent.mjs \
+     --push https://your-hibeam.example/api/ingest/<source id> \
+     --dataset history --interval 60
+   ```
+
+3. Add the push source to your board where the REST source for that dataset would go.
+
+| Flag | Default | Notes |
+|------|---------|-------|
+| `--push <url>` | | The source's endpoint. Must be `https://`, or `http://` for `localhost` only. No credentials or query string in it |
+| `--dataset <name>` | `history` | `metrics`, `history` or `services`. One dataset per process, because one push source has one token. Run one process per dataset, each with its own token |
+| `--interval <seconds>` | `60` | 10 to 86400. HiBeam takes about 12 pushes a minute per source |
+| `HIBEAM_PUSH_TOKEN` | required | Environment variable only. A `--token` argument is refused, because arguments show up in `ps` and in shell history |
+
+Notes:
+
+- `AGENT_MODE=demo` works in push mode and pushes the simulated readings. `AGENT_TOKEN` isn't needed, since nothing listens.
+- If a push fails, the agent logs the reason (never the token) and tries again at the next tick. It doesn't queue, back off or catch up, so a long outage doesn't turn into a burst.
+- The access log isn't a push dataset. HiBeam stores rows, not text, so keep the log widgets on the pull-mode source if you want them.
+- For systemd, copy `deploy/hibeam-agent.service`, change `ExecStart` to include the `--push` flags, and set the token with `Environment=HIBEAM_PUSH_TOKEN=...` (or a root-only `EnvironmentFile`). Each dataset needs its own unit and token.
+- Rows carry a `received_at` column added by HiBeam. Set a push-backed widget's **Go quiet** to a few intervals (say 5 minutes for a 60-second push) and it fades when the agent stops.
 
 ## Setup
 

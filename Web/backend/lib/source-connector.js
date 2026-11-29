@@ -13,9 +13,11 @@ const { FetchFollowing, HopError } = require('./connectors/redirects');
 const { BuildPromUrl, PromRows, PromError } = require('./connectors/prometheus');
 const { SqlRows, SqlError } = require('./connectors/sql');
 const { FlattenRow } = require('./connectors/flatten');
+const { PushRows } = require('./connectors/push');
+const { SOURCE_MAX_ROWS } = require('./limits');
 
 const TIMEOUT_MS = 10000;
-const MAX_ROWS = 100;
+const MAX_ROWS = SOURCE_MAX_ROWS;
 const MAX_BYTES = 2 * 1024 * 1024;
 // Log sources ask for only this much of the end of the file (Range: bytes=-N).
 const LOG_TAIL_BYTES = 1024 * 1024;
@@ -355,6 +357,7 @@ function DefaultTransport(pReq)
 //   excel      { sheet? }   the file itself is stored separately (sources.file_data)
 //   csv        { url, token? }
 //   prometheus { url, query, range, token? }   range: instant | 1h | 6h | 24h
+//   push       {}   the rows are stored by POST /api/ingest/:id (sources.push_data)
 function ReadConfig(pSource, pDecrypt)
 {
   let tmpPlain;
@@ -582,6 +585,14 @@ const HANDLERS = {
     return SpreadsheetRows(tmpFile, pConfig.sheet, MAX_ROWS);
   },
 
+  // Rows the owner pushed to /api/ingest. Reads the stored snapshot only: no fetch, no DNS, no
+  // transport. A source nobody has pushed to yet is an empty result, not an error.
+  async push(pSource, pConfig, pOpts)
+  {
+    const tmpSnapshot = await pOpts.loadPush(pSource);
+    return PushRows(tmpSnapshot, MAX_ROWS);
+  },
+
   // CSV by URL, e.g. a Google Sheets "Publish to web -> CSV" link (302s to googleusercontent).
   // Parsed exactly like an uploaded .csv.
   async csv(pSource, pConfig, pOpts, pSignal)
@@ -632,6 +643,12 @@ function DefaultLoadFile(pSource)
   return require('./repos/sources').getFile(pSource.owner_id, pSource.id);
 }
 
+// A push source's snapshot ({ rows, receivedAt } or null), owner-scoped like the file above.
+function DefaultLoadPush(pSource)
+{
+  return require('./repos/sources').getPush(pSource.owner_id, pSource.id);
+}
+
 // Runs pTask(signal) under a hard timeout.
 function WithTimeout(pTask, pMs)
 {
@@ -658,6 +675,7 @@ function BuildOpts(pOptions)
     resolve: tmpOpts.resolve || DefaultResolve,
     decrypt: tmpOpts.decrypt || decryptKey,
     loadFile: tmpOpts.loadFile || DefaultLoadFile,
+    loadPush: tmpOpts.loadPush || DefaultLoadPush,
     mysql: tmpOpts.mysql,
     timeoutMs: Number.isFinite(tmpOpts.timeoutMs) ? tmpOpts.timeoutMs : TIMEOUT_MS
   };

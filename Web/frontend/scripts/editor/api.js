@@ -79,7 +79,8 @@ export const api = {
   // Spreadsheets upload their bytes in a second call; if that fails the half-made
   // source is removed so it doesn't sit on the account with no data.
   createSource: async ({ name, type, config, file }) => {
-    const { id } = await http('POST', '/api/sources', { name, type, key: packSourceKey(type, config) });
+    // A push source also gets a `token` back, once. Callers show it and drop it.
+    const { id, token } = await http('POST', '/api/sources', { name, type, key: packSourceKey(type, config) });
     if (file) {
       try {
         await uploadFile(`/api/sources/${encodeURIComponent(id)}/file`, file);
@@ -88,7 +89,13 @@ export const api = {
         throw err;
       }
     }
-    return { id, name, type, status: 'untested' };
+    return { id, name, type, status: 'untested', ...(typeof token === 'string' ? { token } : {}) };
+  },
+  // A new token for a push source; the old one stops working. Resolves with the token string.
+  regenerateSourceToken: async (id) => {
+    const data = await http('POST', `/api/sources/${encodeURIComponent(id)}/token`);
+    if (!data || typeof data.token !== 'string') throw new ApiError('The server didn\'t send a new token.');
+    return data.token;
   },
   deleteSource: (id) => http('DELETE', `/api/sources/${encodeURIComponent(id)}`),
   // New bytes for an existing excel source; the server resets its status to 'untested'.

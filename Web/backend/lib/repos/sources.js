@@ -76,6 +76,70 @@ async function setFile(userId, id, buffer, ex) {
   return res.affectedRows > 0;
 }
 
+// ---- push sources ----
+
+function parseRows(d) {
+  if (typeof d === 'string') {
+    try { return JSON.parse(d); } catch { return null; }
+  }
+  return d;
+}
+
+// A push source has no connection details; key_enc holds an encrypted "{}" and key_last4 a
+// placeholder, because both columns are NOT NULL and the token must not leak through either.
+async function createPush(userId, { id, name, keyEnc, keyLast4, tokenHash }, ex) {
+  await exec(ex).query(
+    "INSERT INTO sources (id, owner_id, name, type, key_enc, key_last4, push_token_hash) " +
+      "VALUES (?, ?, ?, 'push', ?, ?, ?)",
+    [id, userId, name, keyEnc, keyLast4, tokenHash]
+  );
+  return id;
+}
+
+// NOT owner-scoped, on purpose: the ingest endpoint is reached with a token, not a session, so
+// the id is all it has. Returns only what authentication needs. Never pass it to a view.
+async function getPushAuth(id, ex) {
+  const rows = await exec(ex).query(
+    'SELECT id, type, push_token_hash FROM sources WHERE id = ?',
+    [id]
+  );
+  return rows[0] || null;
+}
+
+// Replaces the snapshot. `tokenHash` is the hash the caller authenticated with: the write only
+// happens while it is still the stored one, so a token regenerated mid-upload can't finish the
+// upload. Returns true when a push source matched.
+async function savePush(id, rows, tokenHash, ex) {
+  const res = await exec(ex).query(
+    "UPDATE sources SET push_data = ?, push_received_at = NOW(3), status = 'ok', last_sync_at = NOW() " +
+      "WHERE id = ? AND type = 'push' AND push_token_hash = ?",
+    [JSON.stringify(rows), id, tokenHash]
+  );
+  return res.affectedRows > 0;
+}
+
+// The stored snapshot as { rows, receivedAt }, or null when nothing was ever pushed.
+async function getPush(userId, id, ex) {
+  const res = await exec(ex).query(
+    "SELECT push_data, push_received_at FROM sources WHERE id = ? AND owner_id = ? AND type = 'push'",
+    [id, userId]
+  );
+  const r = res[0];
+  if (!r || r.push_data === null || r.push_data === undefined) return null;
+  const rows = parseRows(r.push_data);
+  return Array.isArray(rows) ? { rows, receivedAt: r.push_received_at } : null;
+}
+
+// New token for an owned push source. The old hash stops working at once. The stored rows stay,
+// so the board keeps showing the last push until the agent is reconfigured.
+async function setPushToken(userId, id, tokenHash, ex) {
+  const res = await exec(ex).query(
+    "UPDATE sources SET push_token_hash = ? WHERE id = ? AND owner_id = ? AND type = 'push'",
+    [tokenHash, id, userId]
+  );
+  return res.affectedRows > 0;
+}
+
 // status: 'ok' | 'failed' | 'untested'. A successful test also sets last_sync_at.
 async function setStatus(userId, id, status, ex) {
   const res = await exec(ex).query(
@@ -103,6 +167,11 @@ module.exports = {
   create,
   getFile,
   setFile,
+  createPush,
+  getPushAuth,
+  savePush,
+  getPush,
+  setPushToken,
   setStatus,
   remove,
 };

@@ -1,6 +1,7 @@
 'use strict';
 // Pure input validators. Each returns { ok: true, value } or { ok: false, fields: { name: message } }.
 const { z } = require('zod');
+const { INGEST_MAX_ROWS, INGEST_MAX_COLUMNS, INGEST_MAX_COLUMN_NAME } = require('./limits');
 
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
@@ -12,7 +13,7 @@ const MAX_PASSWORD_BYTES = 72;
 const MIN_NEW_PASSWORD_BYTES = 10;
 
 const CHART_TYPES = ['line', 'bar', 'pie', 'kpi', 'table'];
-const SOURCE_TYPES = ['excel', 'scrape', 'logs', 'rest', 'sql', 'json', 'csv', 'prometheus'];
+const SOURCE_TYPES = ['excel', 'scrape', 'logs', 'rest', 'sql', 'json', 'csv', 'prometheus', 'push'];
 const WIDGET_TYPE_IDS = ['line', 'bar', 'pie', 'kpi', 'gauge', 'status', 'table', 'text', 'label'];
 const GRID_COLUMNS = [24, 48, 72, 96];
 
@@ -141,6 +142,8 @@ function validateChangeEmail(body) {
 }
 
 function validateSourceInput(body) {
+  // A push source has no connection details: the server makes its token, so `key` is ignored.
+  const isPush = isPlainObject(body) && body.type === 'push';
   return run(body, {
     name: (v) => {
       if (!isString(v)) return { error: 'Name is required' };
@@ -152,6 +155,7 @@ function validateSourceInput(body) {
       ? { value: v }
       : { error: `type must be one of: ${SOURCE_TYPES.join(', ')}` }),
     key: (v) => {
+      if (isPush) return { value: '' };
       if (!isString(v) || v.length === 0) return { error: 'Key is required' };
       // room for a SQL query or scrape selector alongside the connection details
       if (v.length > 8192) return { error: 'Key must be at most 8192 characters' };
@@ -162,6 +166,57 @@ function validateSourceInput(body) {
 
 function isValidId(id) {
   return isString(id) && ID_RE.test(id);
+}
+
+// ---- push source body ----
+
+// Added to every row by the push connector, so a pushed row can't use it.
+const PUSH_RESERVED_COLUMN = 'received_at';
+
+const isWellFormed = (s) => (typeof s.isWellFormed === 'function' ? s.isWellFormed() : true);
+
+// Why one value can't be stored, or null. Only flat scalars are allowed.
+function pushValueProblem(v) {
+  if (v === null || typeof v === 'boolean') return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? null : 'must be a finite number';
+  if (typeof v === 'string') return isWellFormed(v) ? null : 'must be well-formed text';
+  return 'must be a string, number, boolean or null';
+}
+
+/*
+  Body of POST /api/ingest/:sourceId: { rows: [ {col: scalar, ...}, ... ] }.
+  Returns { ok: true, value: rows } with a copy of the rows, or { ok: false, fields } naming the
+  first problem. Anything over a limit is rejected, never trimmed. Never throws, whatever the input.
+*/
+function validatePushBody(body) {
+  const bad = (field, message) => failResult({ [field]: message });
+  if (!isPlainObject(body) || !Array.isArray(body.rows)) return bad('rows', 'rows must be an array');
+  const { rows } = body;
+  if (rows.length > INGEST_MAX_ROWS) return bad('rows', `At most ${INGEST_MAX_ROWS} rows per push`);
+
+  const columns = new Set();
+  const copy = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!isPlainObject(row)) return bad(`rows.${i}`, 'must be an object');
+    const out = {};
+    for (const name of Object.keys(row)) {
+      if (name === '') return bad(`rows.${i}`, 'column names must not be empty');
+      if (name.length > INGEST_MAX_COLUMN_NAME) {
+        return bad(`rows.${i}`, `column names must be at most ${INGEST_MAX_COLUMN_NAME} characters`);
+      }
+      if (name === '__proto__') return bad(`rows.${i}`, 'column name is not allowed');
+      if (name === PUSH_RESERVED_COLUMN) return bad(`rows.${i}`, `${PUSH_RESERVED_COLUMN} is reserved`);
+      if (!isWellFormed(name)) return bad(`rows.${i}`, 'column names must be well-formed text');
+      columns.add(name);
+      if (columns.size > INGEST_MAX_COLUMNS) return bad('rows', `At most ${INGEST_MAX_COLUMNS} columns per push`);
+      const problem = pushValueProblem(row[name]);
+      if (problem) return bad(`rows.${i}.${name}`, problem);
+      out[name] = row[name];
+    }
+    copy.push(out);
+  }
+  return okResult(copy);
 }
 
 // ---- dashboard definition ----
@@ -239,6 +294,8 @@ module.exports = {
   validateChangePassword,
   validateChangeEmail,
   validateSourceInput,
+  validatePushBody,
+  PUSH_RESERVED_COLUMN,
   isValidId,
   validateDashboardDefinition,
   collectSourceIds,

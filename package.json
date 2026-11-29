@@ -11,7 +11,8 @@
     "app1:setup": "node APP1/setup/setup.mjs",
     "app2:preview": "node APP2/import/monthly-import.mjs APP2/John_Doe_finance.xlsx --dry-run",
     "app2:setup": "node APP2/import/monthly-import.mjs APP2/John_Doe_finance.xlsx --setup",
-    "app2:import": "node APP2/import/monthly-import.mjs"
+    "app2:import": "node APP2/import/monthly-import.mjs",
+    "build:power": "node tools/build-power.mjs"
   },
   "repository": {
     "type": "git",
@@ -37,6 +38,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "fast-check": "^4.10.2"
   },
   "overrides": {
