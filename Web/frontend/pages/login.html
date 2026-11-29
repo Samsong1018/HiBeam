@@ -24,6 +24,23 @@
         </header>
 
         <main class="auth">
+            <!-- What HiBeam is, for anyone landing here without an account -->
+            <section class="pitch" aria-labelledby="pitch-title">
+                <div class="pitch-copy">
+                    <p class="pitch-eyebrow">Dashboards for data in awkward places</p>
+                    <h1 id="pitch-title">You don't build the board. The agent does.</h1>
+                    <p class="pitch-text">Point it at an API, a log, a database, a web page or a spreadsheet. <strong>Generate</strong> reads the real rows and drafts a board for you, or an AI agent builds it through the MCP server and screenshots it to check its own work.</p>
+                    <ul class="pitch-facts">
+                        <li><span>8</span> source types</li>
+                        <li><span>9</span> widget types</li>
+                        <li>Public links, PNG &amp; PDF</li>
+                    </ul>
+                </div>
+                <figure class="pitch-shot">
+                    <img src="/images/board-preview.webp" width="960" height="640" alt="A HiBeam board called Homelab Ops: CPU, memory, disk and uptime tiles above a CPU and memory line chart and a donut of services that are alive or dead" fetchpriority="high">
+                    <figcaption>Homelab Ops, one of the two apps built on HiBeam. Live data, refreshing every 30 seconds.</figcaption>
+                </figure>
+            </section>
             <div class="auth-forms">
                 <!-- One-click demo, shown by scripts/demo.js only when the server has it on -->
                 <section class="demo-entry" data-demo-entry aria-labelledby="demo-entry-title" hidden>
@@ -39,7 +56,7 @@
 
                 <!-- LOG IN -->
                 <form class="auth-form" data-view="login" novalidate>
-                    <h1>Log in</h1>
+                    <h2>Log in</h2>
                     <div class="field">
                         <label for="login-identifier">Username or email</label>
                         <input id="login-identifier" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required>
@@ -63,7 +80,7 @@
 
                 <!-- SIGN UP -->
                 <form class="auth-form" data-view="signup" novalidate hidden>
-                    <h1>Sign up</h1>
+                    <h2>Sign up</h2>
                     <div class="field">
                         <label for="signup-display">Name</label>
                         <input id="signup-display" name="displayName" type="text" autocomplete="name" maxlength="60" required>
@@ -101,7 +118,7 @@
 
                 <!-- FORGOT PASSWORD -->
                 <form class="auth-form" data-view="forgot" novalidate hidden>
-                    <h1>Forgot password</h1>
+                    <h2>Forgot password</h2>
                     <p class="auth-note">We'll email you a link to reset it.</p>
                     <div class="field">
                         <label for="forgot-email">Email</label>
@@ -115,7 +132,7 @@
 
                 <!-- RESET PASSWORD (from ?reset=<token>) -->
                 <form class="auth-form" data-view="reset" novalidate hidden>
-                    <h1>New password</h1>
+                    <h2>New password</h2>
                     <p class="auth-note">You'll be logged out on your other devices.</p>
                     <div class="field">
                         <label for="reset-password">New password</label>

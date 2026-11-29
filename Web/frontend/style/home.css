@@ -73,6 +73,57 @@ a.btn { text-decoration: none; }
     border-radius: calc(var(--radius-md) - 1px);
 }
 
+/* layout map thumbnail (scripts/card-thumb.js) */
+.card-thumb-frame {
+    margin: calc(var(--space-md) * -1) calc(var(--space-md) * -1) var(--space-md);
+    padding: var(--space-sm);
+    border-bottom: 1px solid var(--color-border);
+    border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+    background:
+        radial-gradient(circle at 1px 1px, var(--color-border) 1px, transparent 0) 0 0 / 10px 10px,
+        var(--color-bg);
+}
+.card-thumb-empty {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 1;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+.card-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+}
+.thumb-box > rect:first-child {
+    fill: var(--color-surface);
+    stroke: var(--color-border);
+    stroke-width: 0.12;
+}
+.thumb-glyph,
+.thumb-glyph * {
+    fill: color-mix(in srgb, var(--thumb-c, var(--color-text-muted)) 70%, transparent);
+    stroke: var(--thumb-c, var(--color-text-muted));
+    stroke-width: 0.28;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+.thumb-glyph * { stroke: none; }
+polyline.thumb-glyph, circle.thumb-glyph { fill: none; stroke-width: 1.6px; }
+g.thumb-glyph line { stroke: var(--thumb-c, var(--color-text-muted)); stroke-width: 1px; opacity: 0.6; }
+.thumb-box.is-number { --thumb-c: var(--chart-c1); }
+.thumb-box.is-line   { --thumb-c: var(--chart-c1); }
+.thumb-box.is-bar    { --thumb-c: var(--chart-c2); }
+.thumb-box.is-pie    { --thumb-c: var(--chart-c3); }
+.thumb-box.is-status { --thumb-c: var(--color-ok); }
+.thumb-box.is-label > rect:first-child { fill: transparent; stroke: none; }
+.card-thumb .thumb-box { transition: opacity var(--dur-fast); }
+
 .card-name {
     font-family: var(--font-display);
     font-size: var(--text-lg);

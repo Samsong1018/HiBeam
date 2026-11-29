@@ -345,6 +345,30 @@ body > .palette-item.ui-draggable-dragging {
 }
 .editor:not(.is-ready) .editor-canvas { opacity: 0.6; }
 
+/* empty board prompt: sits over the grid, lets drops through around the card */
+.canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  pointer-events: none;
+}
+.canvas-empty[hidden] { display: none; }
+.canvas-empty-card {
+  pointer-events: auto;
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  max-width: 34ch;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px dashed color-mix(in srgb, var(--color-accent) 50%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
+}
+.canvas-empty-card h2 { font-size: var(--text-lg); }
+.canvas-empty-card p:not(.eyebrow) { font-size: var(--text-sm); color: var(--color-text-muted); }
+
 .canvas-scroll {
   height: 100%;
   overflow: auto;

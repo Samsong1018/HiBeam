@@ -33,6 +33,8 @@ const els = {
   generate: $('#generate-btn'),
   generateDialog: $('#generate-dialog'),
   canvasScroll: $('#canvas-scroll'),
+  canvasEmpty: $('#canvas-empty'),
+  canvasGenerate: $('#canvas-generate'),
   grid: $('#grid'),
   inspector: $('#inspector'),
 };
@@ -131,7 +133,7 @@ async function boot() {
   inspector = createInspector({ el: els.inspector, store, registry, onSelect: select, openSourceDialog: sourcePanel.openDialog });
   inspector.render();
   sourcePanel.renderList();
-  createGenerateDialog({
+  const generateDialog = createGenerateDialog({
     dialog: els.generateDialog,
     openButton: els.generate,
     registry,
@@ -140,6 +142,12 @@ async function boot() {
     notify: toast,
     openAddSource: sourcePanel.openDialog,
   });
+
+  // empty board: point at Generate instead of a blank canvas
+  const paintEmpty = (doc) => { els.canvasEmpty.hidden = doc.widgets.length > 0; };
+  els.canvasGenerate.addEventListener('click', () => generateDialog.open());
+  store.subscribe((next) => paintEmpty(next));
+  paintEmpty(store.get());
 
   // palette
   els.palette.append(...PALETTE_ORDER.map(paletteItem));
