@@ -21,7 +21,7 @@ Then try: **New dashboard**, then **Generate a draft**. It reads the rows of the
 ### How we used Kiro
 
 - **MCP server, 19 tools.** Kiro connects sources, reads real rows, builds the board, calls `screenshot_dashboard` to look at it, then `lint_dashboard` to check it against the correct-numbers rules, and fixes what reads badly. [MCP and the loop](docs/KIRO.md#kiro-cli-and-ide)
-- **13 specs with property tests.** Correctness properties become `fast-check` tests, 248 property checks in all. Six of the specs are retroactive: written after the fact for features first built with Claude Code. [Specs](docs/KIRO.md#specs)
+- **16 specs with property tests.** Correctness properties become `fast-check` tests, 324 property checks in all. Nine of the specs are retroactive: written after the fact for features first built with Claude Code, or, for `steering-accuracy`, after the steering files existed. [Specs](docs/KIRO.md#specs)
 - **8 hooks, most tied to an incident.** In the headless v3 CLI, the same `guard-tool-use` hook blocked a risky command, and [the captured run](docs/evidence/guard-hook-headless.txt) is in the repo. [The ledger](docs/KIRO.md#bug--guardrail-ledger)
 - **4 custom agents and a skill** for security review, frontend review, property tests and the submission audit. They are kiro-cli agent profiles with their own permissions. [Ledger rows 3, 9 and 14](docs/KIRO.md#bug--guardrail-ledger)
 - **The HiBeam power**, the MCP server packaged to install in any workspace. [Powers](docs/KIRO.md#powers)
@@ -188,7 +188,7 @@ Kiro built the core (auth, the generator, push sources, both app boards). Claude
 | [`dashboard-generator`](.kiro/specs/dashboard-generator/) | A generator that looks at a source's rows, works out each field's type, and proposes a full dashboard layout | Built. 11 properties in `tests/generator-p*.test.mjs`, plus unit tests on the real APP1/APP2 data |
 | [`push-source`](.kiro/specs/push-source/) | Push sources: an ingest endpoint with a bearer token, hard limits, and an APP1 agent that pushes instead of being fetched | Built and tested. 4 properties in `tests/push-source-p*.test.mjs`. Live on hibeam.somab.dev (migration `003_push_sources.sql` applied). Built by Kiro from the spec |
 | [`table-number-formats`](.kiro/specs/table-number-formats/) | A per-column number format for the table widget, a general skeleton option that APP2's template turns on | Built. 5 properties in `tests/table-format-p*.test.mjs` (unset is the identity, totality, order, faithful digits, normalization), plus unit tests on the real APP2 template |
-| [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties across `tests/app2-import-p1-determinism` (properties 1 and 3), `p2-overspend` (2) and `p4-apply` (4 and 5), plus a live run against HiBeam that ended in a PDF export |
+| [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. **Kiro audit** of a spec Claude Code wrote: Property 3 had no test file, so Kiro added it and 14 more (properties 8 to 21) in `tests/app2-import-p*.test.mjs`. 6 bugs found and fixed (amount parsing, `$0` in sentences, split emoji, `--year`, month names, `__proto__` sheet). Mutation survivors 5 of 12, then 0. Plus a live run against HiBeam that ended in a PDF export |
 | [`branded-public-view`](.kiro/specs/branded-public-view/) | A public board can hide HiBeam's chrome and use its own title and logo. APP1 switches it on as "crypt-01 status". Demo accounts can't turn it on or change it | Built by Kiro from the spec. 3 properties in `tests/branded-public-view-p*.test.mjs`, plus `tests/demo-branding.test.mjs` |
 | [`app2-report-command`](.kiro/specs/app2-report-command/) | `npm run app2:report -- <workbook.xlsx>`: runs the monthly import, renders the board headlessly and writes `<Month>-<Year>.pdf` | Built by Kiro from the spec. Properties in `tests/app2-report-p*.test.mjs` (month from the workbook, default year), plus `tests/app2-report.test.mjs` on the sample workbook |
 | [`kpi-alerts-and-status-colours`](.kiro/specs/kpi-alerts-and-status-colours/) | **Retroactive.** KPI thresholds, change since the previous row, status colours from words and HTTP codes, and tables that show whole rows only | 10 properties in `tests/kpi-alerts-and-status-colours-p*.test.mjs`. 2 bugs found, both fixed |
@@ -197,6 +197,9 @@ Kiro built the core (auth, the generator, push sources, both app boards). Claude
 | [`layout-templates`](.kiro/specs/layout-templates/) | **Retroactive.** Export a layout as `.template.json` and import it onto your own sources | 8 properties in `tests/layout-templates-p*.test.mjs`. 8 bugs found, all fixed |
 | [`generate-dashboard-tool`](.kiro/specs/generate-dashboard-tool/) | **Retroactive.** The `generate_dashboard` MCP tool and the reason it gives for each widget | 6 properties in `tests/generate-dashboard-tool-p*.test.mjs`. 1 bug found, fixed |
 | [`theme-contrast`](.kiro/specs/theme-contrast/) | **Retroactive.** Text, focus ring and chart colours meet contrast limits in light, dark and Kiroween | 5 properties in `tests/theme-contrast-p*.test.mjs`. 2 light-theme colours fixed |
+| [`kpi-sparklines-and-reference-lines`](.kiro/specs/kpi-sparklines-and-reference-lines/) | **Retroactive.** KPI sparklines and line-chart reference lines | 6 properties in `tests/kpi-sparklines-and-reference-lines-p*.test.mjs`. 8 bugs found, all fixed |
+| [`power-packaging`](.kiro/specs/power-packaging/) | **Retroactive.** The MCP server packaged as a Kiro power: the bundle, the manifests, the tool list and the README | 9 properties in `tests/power-packaging-p*.test.mjs`, plus 13 example tests. No bug in the packaging. 4 problems in the spec and the tests, fixed |
+| [`steering-accuracy`](.kiro/specs/steering-accuracy/) | **Retroactive.** Checks the steering files against the repo: paths, commands, hooks, tool names, naming rules | 7 test files, 733 tests, one per steering claim plus file and property checks. 8 of 190 claims were wrong or out of date and were fixed. Drift in the steering, not code bugs |
 
 Property-based testing paid off on the auth spec: one property found an input that crashed the error handler, which the unit tests had missed.
 
@@ -393,7 +396,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database. They use in-memory fakes. `npm test` runs 892 tests. 249 `fc.assert` property checks sit in 106 of the 153 test files. 15 test files read APP1 code or its template, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database. They use in-memory fakes. `npm test` runs 1724 tests. 324 `fc.assert` property checks sit in 143 of the 193 test files. 15 test files read APP1 code or its template, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 

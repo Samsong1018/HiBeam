@@ -18,25 +18,39 @@ export const SHEETS = {
 export const MAX_CAPTION = 4000;
 const WARN_SHARE = 0.95;
 const MAX_OVER_NAMED = 2;
+// An amount cell above this is not money (and two of them could overflow a total)
+export const MAX_AMOUNT = 1e12;
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 const IS_SAVINGS = /saving|invest|retire|401|\bira\b/i;
 
+// A number, or text holding a plain decimal ("$1,234", "12%", "-300"). Hex, Infinity and words are not amounts.
 function Num(pValue)
 {
-    if (typeof pValue === 'number') return Number.isFinite(pValue) ? pValue : null;
-    if (typeof pValue !== 'string' || pValue.trim() === '') return null;
-    const tmpN = Number(pValue.replace(/[,$%\s]/g, ''));
-    return Number.isFinite(tmpN) ? tmpN : null;
+    let tmpN = null;
+    if (typeof pValue === 'number') tmpN = pValue;
+    else if (typeof pValue === 'string')
+    {
+        const tmpPlain = pValue.replace(/[,$%\s]/g, '');
+        if (DECIMAL.test(tmpPlain)) tmpN = Number(tmpPlain);
+    }
+    return tmpN !== null && Number.isFinite(tmpN) && Math.abs(tmpN) <= MAX_AMOUNT ? tmpN : null;
+}
+
+// Whole dollars, the way a sentence shows an amount
+function Whole(pValue)
+{
+    return Math.round(Math.abs(pValue));
 }
 
 function Money(pValue)
 {
-    const tmpRounded = Math.round(Math.abs(pValue));
-    return `$${tmpRounded.toLocaleString('en-US')}`;
+    return `$${Whole(pValue).toLocaleString('en-US')}`;
 }
 
+// Cuts by code point, so an emoji at the limit is never split into a lone surrogate
 function Text(pValue, pMax = 60)
 {
-    return String(pValue ?? '').trim().slice(0, pMax);
+    return Array.from(String(pValue ?? '').trim()).slice(0, pMax).join('');
 }
 
 function RowsOf(pSheets, pKey)
@@ -57,7 +71,7 @@ export function OverBudget(pBudgetRows)
 {
     return pBudgetRows
         .map((pR, pI) => ({ category: Text(pR.Category), over: (Num(pR['Actual ($)']) ?? 0) - (Num(pR['Budget ($)']) ?? 0), index: pI }))
-        .filter((pC) => pC.category && !IsSavings(pC.category) && pC.over > 0)
+        .filter((pC) => pC.category && !IsSavings(pC.category) && Whole(pC.over) > 0 && pC.over > 0)
         .sort((pA, pB) => pB.over - pA.over || pA.index - pB.index);
 }
 
@@ -80,7 +94,7 @@ function SavingsSentence(pBudgetRows)
     const tmpActual = Num(tmpRow['Actual ($)']);
     if (tmpBudget === null || tmpActual === null) return null;
     const tmpName = Text(tmpRow.Category);
-    if (tmpActual >= tmpBudget) return `${tmpName} hit the ${Money(tmpBudget)} target${tmpActual > tmpBudget ? ` with ${Money(tmpActual - tmpBudget)} to spare` : ''}.`;
+    if (tmpActual >= tmpBudget || Whole(tmpBudget - tmpActual) === 0) return `${tmpName} hit the ${Money(tmpBudget)} target${Whole(tmpActual - tmpBudget) > 0 && tmpActual > tmpBudget ? ` with ${Money(tmpActual - tmpBudget)} to spare` : ''}.`;
     return `${tmpName} came in ${Money(tmpBudget - tmpActual)} under the ${Money(tmpBudget)} target.`;
 }
 
@@ -97,7 +111,7 @@ function NetWorthSentence(pRows)
 {
     return ChangeSentence(pRows, 'Net Worth ($)', (pDelta, pNow) =>
     {
-        if (pDelta === 0) return `Net worth held at ${Money(pNow)}.`;
+        if (Whole(pDelta) === 0) return `Net worth held at ${Money(pNow)}.`;
         return `Net worth ${pDelta > 0 ? 'rose' : 'fell'} ${Money(pDelta)} to ${pNow < 0 ? '-' : ''}${Money(pNow)}.`;
     });
 }
@@ -107,7 +121,7 @@ function SpendingSentence(pRows)
     return ChangeSentence(pRows, 'Spending ($)', (pDelta, pNow, pPrevMonth) =>
     {
         const tmpVs = pPrevMonth ? ` than ${pPrevMonth}` : ' than last month';
-        if (pDelta === 0) return `Total spending was the same as ${pPrevMonth || 'last month'}.`;
+        if (Whole(pDelta) === 0) return `Total spending was the same as ${pPrevMonth || 'last month'}.`;
         return `Total spending was ${Money(pDelta)} ${pDelta > 0 ? 'higher' : 'lower'}${tmpVs}.`;
     });
 }
@@ -156,24 +170,26 @@ export function BuildReport(pSheets, pOptions = {})
         NetWorthSentence(tmpNetWorth),
         SpendingSentence(tmpSpending),
         DebtSentence(tmpDebts),
-    ].filter(Boolean).join(' ').slice(0, MAX_CAPTION);
+    ].filter(Boolean).join(' ');
+    const tmpCaptionCut = Text(tmpCaption, MAX_CAPTION);
 
     return {
         name: tmpName,
         month: tmpMonth,
         year: tmpYear,
         monthNumber: MonthNumber(tmpMonth),
-        budgetTotal: Math.round(tmpBudgetTotal),
-        spentTotal: Math.round(tmpSpentTotal),
-        caption: tmpCaption,
+        budgetTotal: Math.round(tmpBudgetTotal) + 0,
+        spentTotal: Math.round(tmpSpentTotal) + 0,
+        caption: tmpCaptionCut,
     };
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
 export function MonthNumber(pMonth)
 {
-    const tmpI = MONTHS.indexOf(String(pMonth).trim().slice(0, 3).toLowerCase());
+    // the first word must be a month name or an abbreviation of one ("Nov", "Sept", "November 2026"), not "Novelty"
+    const tmpWord = (String(pMonth).trim().match(/^[A-Za-z]+/)?.[0] ?? '').toLowerCase();
+    if (tmpWord.length < 3) return null;
+    const tmpI = MONTH_NAMES.findIndex((pName) => pName.toLowerCase().startsWith(tmpWord));
     return tmpI === -1 ? null : tmpI + 1;
 }
 

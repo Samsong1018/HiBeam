@@ -28,6 +28,12 @@ export function CellValue(pValue)
     return null;
 }
 
+// An own data property, so a sheet or column named "__proto__" is data, not a prototype swap
+function SetOwn(pObj, pKey, pValue)
+{
+    Object.defineProperty(pObj, pKey, { value: pValue, enumerable: true, writable: true, configurable: true });
+}
+
 function SheetRows(pSheet)
 {
     const tmpHeader = [];
@@ -41,7 +47,7 @@ function SheetRows(pSheet)
             return;
         }
         const tmpObj = {};
-        tmpHeader.forEach((pKey, pI) => { if (pKey) tmpObj[pKey] = tmpValues[pI] ?? null; });
+        tmpHeader.forEach((pKey, pI) => { if (pKey) SetOwn(tmpObj, pKey, tmpValues[pI] ?? null); });
         if (Object.values(tmpObj).some((pV) => pV !== null && pV !== '')) tmpRows.push(tmpObj);
     });
     return tmpRows;
@@ -55,7 +61,7 @@ export async function ReadWorkbook(pFile)
     const tmpBook = new libExcel.Workbook();
     await tmpBook.xlsx.readFile(pFile);
     const tmpSheets = {};
-    tmpBook.eachSheet((pSheet) => { tmpSheets[pSheet.name] = SheetRows(pSheet); });
+    tmpBook.eachSheet((pSheet) => { SetOwn(tmpSheets, pSheet.name, SheetRows(pSheet)); });
     return tmpSheets;
 }
 

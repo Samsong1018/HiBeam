@@ -112,9 +112,18 @@ export const MAX_THRESHOLD_LABEL = 24;
 export const THRESHOLD_TONES = ['warn', 'danger', 'ok'];
 
 const thresholdValue = (v) => {
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string' && v.trim() !== '') return Number(v);
+  // + 0 turns -0 into 0
+  if (typeof v === 'number') return v + 0;
+  if (typeof v === 'string' && v.trim() !== '') return Number(v) + 0;
   return NaN;
+};
+
+// Cut to the cap without leaving half of a surrogate pair at the end.
+const thresholdLabel = (label) => {
+  if (label.length <= MAX_THRESHOLD_LABEL) return label;
+  const cut = label.slice(0, MAX_THRESHOLD_LABEL);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xD800 && last <= 0xDBFF ? cut.slice(0, -1) : cut;
 };
 
 /**
@@ -130,7 +139,7 @@ export function normalizeThresholds(list) {
     .filter((t) => t && typeof t === 'object')
     .map((t) => ({
       value: thresholdValue(t.value),
-      label: typeof t.label === 'string' ? t.label.slice(0, MAX_THRESHOLD_LABEL) : '',
+      label: typeof t.label === 'string' ? thresholdLabel(t.label) : '',
       tone: THRESHOLD_TONES.includes(t.tone) ? t.tone : 'warn',
     }))
     .filter((t) => Number.isFinite(t.value))
@@ -152,10 +161,13 @@ export function thresholdBounds(thresholds) {
   if (!values.length) return null;
   const lo = Math.min(...values);
   const hi = Math.max(...values);
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.05;
+  // hi - lo overflows for lines near both ends of the number range
+  const span = Number.isFinite(hi - lo) ? hi - lo : Number.MAX_VALUE;
+  const pad = (span || Math.abs(hi) || 1) * 0.05;
+  // the padded bounds stay finite, so a line near the largest double does not give Infinity
   return {
-    suggestedMin: lo >= 0 ? Math.max(0, lo - pad) : lo - pad,
-    suggestedMax: hi <= 0 ? Math.min(0, hi + pad) : hi + pad,
+    suggestedMin: Math.max(-Number.MAX_VALUE, lo >= 0 ? Math.max(0, lo - pad) : lo - pad),
+    suggestedMax: Math.min(Number.MAX_VALUE, hi <= 0 ? Math.min(0, hi + pad) : hi + pad),
   };
 }
 
