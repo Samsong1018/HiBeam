@@ -3,8 +3,8 @@
 // Pure functions, no DOM: turn a board into a shareable template
 // and back. Covered by tests/template.test.mjs.
 //
-// A template is an ordinary dashboard definition (the same shape as
-// APP1/ and APP2/'s dashboard.template.json) whose binding sourceIds
+// A template is an ordinary dashboard definition (the same shape as the
+// dashboard.template.json files the example apps ship) whose binding sourceIds
 // are placeholders like "{{metrics}}". Importing one maps each
 // placeholder, or any source id this account doesn't have, to one of
 // the account's sources. Leaving a slot unmapped is allowed: those

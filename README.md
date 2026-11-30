@@ -1,41 +1,36 @@
 # HiBeam
 
+<!-- VIDEO LINK: add the YouTube link here before submitting -->
+
 > **Kiroween Hackathon 2026 · Skeleton Crew** · **Live:** <https://hibeam.somab.dev>
 
 HiBeam is a self-hosted dashboard builder where **Kiro builds the board**. Point Kiro at your data (a REST API, a log, a spreadsheet, a database, a web page) and HiBeam's MCP server lets it connect the sources, read the real rows, lay out a board, screenshot the result and fix whatever reads badly. The board is saved as plain JSON, so you review it like code. Share it as a public link, or export it as a PNG or PDF.
 
 ![The HiBeam viewer showing a sales dashboard with KPI tiles, a line chart, a pie chart, a bar chart and a table](docs/screenshots/viewer.png)
 
-### Try it in two minutes
+### Try it in three steps
 
 No account needed. The demo gives you a private copy of both app boards and their sources, deleted after 24 hours.
 
-1. Open <https://hibeam.somab.dev> and click **Open the demo**.
-2. Open **Homelab Ops** (APP1). It refreshes every 30 seconds, and the CPU and memory tiles turn amber or red past their limits. The numbers are simulated, and so is its access log, which goes through the same nginx parser real logs use.
-3. Go back, click **New dashboard**, then **Generate a draft**. It reads the rows of the sources you tick and lays out a board. Click any widget to see what it's bound to.
-4. Open **Monthly Money Report** (APP2), click **Export**, and download it as a PDF.
-5. On either board, click **Share** to turn on a public link, and open it in a private window.
+1. Open <https://hibeam.somab.dev>, click **Open the demo**, then open **Homelab Ops**. It refreshes every 30 seconds. Watch the CPU and memory tiles turn amber or red past their limits. The numbers are simulated, and so is the access log, which goes through the same nginx parser real logs use.
+2. Go back, open **Monthly Money Report**, click **Export**, then **Export as PDF**. You get the month-end report.
+3. Open <https://hibeam.somab.dev/view/dash_ZT6AvR8Y3-2xmPSZ> in a private window. It's the branded public status page for crypt-01, with no HiBeam header, footer or buttons.
 
-To watch Kiro build a board, see [MCP](#mcp) below.
+Then try: **New dashboard**, then **Generate a draft**. It reads the rows of the sources you tick and lays out a board, with a reason for each widget.
+
+### How we used Kiro
+
+- **MCP server, 18 tools.** Kiro connects sources, reads real rows, builds the board, then calls `screenshot_dashboard` to look at it and fix what reads badly. [MCP and the loop](docs/KIRO.md#kiro-cli-and-ide)
+- **7 specs with property tests.** Correctness properties become `fast-check` tests, 98 property checks in all. [Specs](docs/KIRO.md#specs)
+- **6 hooks, each tied to an incident.** In the headless v3 CLI, the same `guard-tool-use` hook blocked a risky command. [The ledger](docs/KIRO.md#bug--guardrail-ledger)
+- **4 custom agents and a skill** for security review, frontend review, property tests and the submission audit. [Ledger rows 3 and 9](docs/KIRO.md#bug--guardrail-ledger)
+- **The HiBeam power**, the MCP server packaged to install in any workspace. [Powers](docs/KIRO.md#powers)
 
 ## The Skeleton Crew idea
 
 `Web/` is the skeleton. `APP1/` and `APP2/` are two different applications built on it, and **neither changes a line of `Web/`**. When an app needed something the skeleton couldn't do, it went into `Web/` as a general option any board can use (a KPI threshold, not "the CPU tile turns red"), and the app switched it on from its template. The rule is written into our steering (`product.md`), so Kiro follows it too.
 
-| | [APP1: Homelab Ops](APP1/) | [APP2: Monthly Money Report](APP2/) |
-|---|---|---|
-| For | Someone running their own server | Someone with a budget spreadsheet |
-| Data | REST and nginx log feeds from a small agent, pulled or pushed | One uploaded `.xlsx` workbook |
-| Updates | Every 30 seconds | When a new month is uploaded |
-| Shared as | A public status page | An exported PDF report |
-
-### Who it's for
-
-| | The homelabber | The spreadsheet keeper | The small-team dev |
-|---|---|---|---|
-| Has | A box at home or a cheap VPS running a few services, plus nginx logs | A budget or weekly report in Excel that gets updated by hand | A few internal APIs and a MySQL database, and nobody assigned to "dashboards" |
-| Wants | A page to glance at, and a status page to give friends | The same numbers as a clean page or PDF every month, without learning a BI tool | One board the team can open, kept in the repo next to the code |
-| Built as | [APP1](APP1/) | [APP2](APP2/) | This repo's own workflow (see [Built with Kiro](#built-with-kiro)) |
+The apps are for two users: a homelabber who wants a status page for a box at home or a cheap VPS ([APP1](APP1/)), and a spreadsheet keeper who wants a budget workbook as a clean page or PDF ([APP2](APP2/)). The comparison is in [The apps](#the-apps) below. To start your own app from the skeleton, see [Fork this skeleton](Web/README.md#fork-this-skeleton).
 
 ---
 
@@ -47,14 +42,16 @@ To watch Kiro build a board, see [MCP](#mcp) below.
 
 | Extension point | Where | What an app adds there |
 |---|---|---|
-| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 9 source types at its own data. A new type is one connector file |
+| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 9 source types at its own data. A new type is a connector file plus edits in four other places (see below) |
 | Widgets | `Web/frontend/scripts/editor/widget-types.js` | Nothing, usually. A new widget is a registry entry plus a renderer |
 | Boards | A `dashboard.template.json` | The layout, with `{{placeholder}}` slots instead of source ids |
 | Automation | The REST API, or the MCP server in `mcp/` | Scripts or an agent that create sources, upload files and rewrite boards |
 
-Nothing in `Web/` knows APP1 or APP2 exist. CPU going red past 85% is a general KPI threshold in the skeleton, switched on by APP1's template.
+No code in `Web/` depends on or imports from the apps. The landing and home pages only show them as examples. CPU going red past 85% is a general KPI threshold in the skeleton, switched on by APP1's template.
 
 So each app is the stuff that lives in its own folder. APP1 is a metrics agent, a systemd unit, nginx and Caddy configs, a setup script and a template. APP2 is a sample workbook, a template, and a monthly import pipeline with its own spec and property tests.
+
+Adding a source type touches five files: a parser in `Web/backend/lib/connectors/`, the dispatch in `source-connector.js`, the `SOURCE_TYPES` list in `validators.js`, the field list in `Web/frontend/scripts/editor/source-types.js`, and the `RICH_TYPES` ranking in `generator.js`. The MCP server keeps its own type list in `mcp/hibeam-server.mjs`. No schema change is needed, because `type` is a plain column.
 
 ### The apps
 
@@ -182,7 +179,7 @@ Sign up and log in, profile and avatar, email change with confirmation, password
 
 Everything Kiro uses lives in [`.kiro/`](.kiro/). Here's what's in there and what it did for us.
 
-Kiro built the core: the auth backend task by task from its spec, the dashboard generator, push sources, and both app boards through our MCP server. We tried the Kiro CLI briefly, couldn't get it working, and used the IDE for everything else. Partway through, our Kiro credits ran low, so we built with Claude Code running inside the Kiro IDE until the hackathon credits arrived. Then we went back to Kiro for the last three specs. Our Kiro hooks kept running on everything Claude Code saved, so the guardrails we built for Kiro checked its work too. [`docs/KIRO.md`](docs/KIRO.md) lists exactly what was built which way.
+Kiro built the core (auth, the generator, push sources, both app boards). Claude Code, run inside the Kiro IDE, covered the stretch when our Kiro credits ran low, and our hooks kept checking its saves. We also ran kiro-cli 3.7.1 headless on Nov 29. [`docs/KIRO.md`](docs/KIRO.md) has the story, the incident behind each hook, and exactly what was built which way.
 
 ### Specs
 | Spec | What it covers | Status |
@@ -195,7 +192,7 @@ Kiro built the core: the auth backend task by task from its spec, the dashboard 
 | [`branded-public-view`](.kiro/specs/branded-public-view/) | A public board can hide HiBeam's chrome and use its own title and logo. APP1 switches it on as "crypt-01 status". Demo accounts can't turn it on or change it | Built by Kiro from the spec. 3 properties in `tests/branded-public-view-p*.test.mjs`, plus `tests/demo-branding.test.mjs` |
 | [`app2-report-command`](.kiro/specs/app2-report-command/) | `npm run app2:report -- <workbook.xlsx>`: runs the monthly import, renders the board headlessly and writes `<Month>-<Year>.pdf` | Built by Kiro from the spec. Properties in `tests/app2-report-p*.test.mjs` (month from the workbook, default year), plus `tests/app2-report.test.mjs` on the sample workbook |
 
-The auth spec is where property-based testing paid off. Each property in `design.md` maps to a `fast-check` test, and one of them found an input that crashed the error handler, which the hand-written unit tests had missed.
+Property-based testing paid off on the auth spec: one property found an input that crashed the error handler, which the unit tests had missed.
 
 ### Steering
 Each doc loads only when it's relevant:
@@ -240,9 +237,7 @@ There's also a [`security-review`](.kiro/skills/security-review/SKILL.md) skill 
 | `generate_dashboard` | Draft a board from sources with the rule-based generator, and get a reason for every field (rate, level, flow, category, id). It's a preview unless you pass `create` |
 | `get_dashboard_data` `get_public_dashboard_data` `set_dashboard_visibility` `hibeam_status` | Read what a board is showing right now, and share it |
 
-This is how both applications were made. For each one, Kiro created and tested the sources. It previewed rows to get the real field names, then built the board from the app's template. We gave it a screenshot of the rendered board, and it called `update_dashboard` to fix what read badly. That step needed a person then. Now `screenshot_dashboard` does it: it opens the board's `/view` page in headless Chromium, lets the normal client code fetch the data and draw every widget, and hands Kiro the PNG plus a list of any widgets stuck on an error or empty state. Each board took one prompt to build and one round of fixes, and its layout lives in the repo as JSON, where it gets reviewed like code.
-
-The same tools work on any dashboard, so you can also ask Kiro things like "what is my CPU board showing right now?"
+Both app boards were made this way: Kiro created and tested the sources, previewed rows to get the real field names, then built the board from the app's template. `screenshot_dashboard` opens the board's `/view` page in headless Chromium, lets the normal client code draw every widget, and returns the PNG plus a list of widgets stuck on an error or empty state. Kiro fixes what reads badly with `update_dashboard`. Each board took one prompt and one round of fixes, and its layout lives in the repo as JSON. The same tools work on any dashboard, so you can also ask "what is my CPU board showing right now?"
 
 To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. With no account set, the server starts a 24-hour demo account instead, if the server you point it at has the demo turned on. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
 
@@ -363,7 +358,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database — they use in-memory fakes. There are 544 of them, and 98 `fast-check` property assertions across 53 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database — they use in-memory fakes. `npm test` runs 552 tests. 98 `fc.assert` property checks sit in 53 of the 88 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 
@@ -438,6 +433,17 @@ All responses follow the same envelope: `{ "success": true, "data": … }` or `{
 - Rate limits (per IP unless noted): login 30 / 15 min; signup, demo start, forgot-password and reset-password 10 / 15 min combined; source test/preview and dashboard data 120 / min per user; public dashboards 120 / min. Over the limit returns 429.
 - Security headers via `helmet`, including a CSP that permits scripts only from the app origin and jsDelivr.
 - Expired sessions, used or expired tokens, and old login-attempt records are pruned at startup and then every hour.
+
+---
+
+## Built during the hackathon
+
+The first commit is `ec5eb74` on 2026-11-04, inside the Oct 30 to Dec 4 submission period. Everything in the repo was written after that. We didn't write the following.
+
+- **npm dependencies** (`package.json`): `@modelcontextprotocol/sdk`, `bcrypt`, `cheerio`, `dotenv`, `exceljs`, `express`, `express-rate-limit`, `helmet`, `mysql2`, `path`, `zod`. Dev: `esbuild`, `fast-check`. Optional: `playwright`.
+- **Browser libraries from jsDelivr** (pinned versions): Chart.js 4.5.1 and gridstack 12.6.0 (editor and viewer), html2canvas-pro 2.6.4 and jsPDF 4.2.1 (viewer, for export).
+- **Fonts from Google Fonts:** Fraunces, Work Sans and JetBrains Mono, under the SIL Open Font License.
+- **Sample data:** `APP2/John_Doe_finance.xlsx` is invented. John Doe isn't a real person and the numbers aren't real.
 
 ---
 

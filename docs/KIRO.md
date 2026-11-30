@@ -35,10 +35,19 @@ Most of what's in `.kiro/` is there because something broke first. This page lis
 ## Kiro CLI and IDE
 
 What the repo shows:
-- **CLI briefly.** `c087ea0` (Nov 13) added `.kiro/steering` "for kiro-cli", before any backend code existed. We couldn't get the CLI working, so everything after that was done in the IDE.
+- **CLI, first try.** `c087ea0` (Nov 13) added `.kiro/steering` "for kiro-cli", before any backend code existed. We couldn't get the CLI working then, so the work after that was done in the IDE. The Nov 29 headless runs are in the next section.
 - **Spec workflow.** `4ed7791` (Nov 14) brought in the auth spec, and Kiro built the auth backend task by task from it. `tasks.meta.json` holds its PBT run results for each task.
 - **Hooks, agents and the skill** landed together in `48dd28c` (Nov 23), each one tied to an incident in the ledger above.
 - **MCP.** `6fc762c` (Nov 23) registered `mcp/hibeam-server.mjs` in `.kiro/settings/mcp.json`. Both app boards were built through it: one prompt to build each, then one round of fixes. Kiro couldn't see the rendered board then, so the last step of each build was us handing it a screenshot to fix from. `screenshot_dashboard` (Nov 25) closes that loop: headless Chromium renders `/view/<id>` with the real client code and returns the PNG.
+
+### Headless CLI, Nov 29
+
+We installed kiro-cli 3.7.1 and ran it with `kiro-cli chat --no-interactive`. What differed from the IDE:
+
+- **Hooks.** Headless runs default to the v2 engine, which ignores `.kiro/hooks`. A `git stash list` ran unguarded. With `--v3` the same hook files are used, and `guard-tool-use` blocked it ("Blocked by .kiro/hooks/guard-tool-use").
+- **Steering.** The v3 CLI loaded the always-on steering (`product`, `structure`, `tech`) and left the `fileMatch` docs out until needed.
+- **MCP.** It used the `hibeam` server from `.kiro/settings/mcp.json`. Tools still need explicit approval (`--trust-tools`) because `autoApprove` is empty.
+- **What it did.** Kiro turned on branding for the live Homelab Ops board, found that `applyBranding()` was never called and fixed it (with `tests/branded-public-view-boot.test.mjs`), and ran four read-only review passes of the project.
 
 ## After the hackathon credits arrived (Nov 29)
 
@@ -50,7 +59,7 @@ Our own Kiro credits ran low partway through, and we worked with Claude Code unt
 - **Board fixes through MCP.** Kiro looked at both live boards with `screenshot_dashboard` and fixed what read badly: Budget drawn as a line over the Actual bars, a spend warning at the budget amount instead of under it, and status codes sorted by count. It checked each change with another screenshot, then copied every change into both templates.
 - **Two new ledger rows (#12 and #13 above):** the `git stash` guard and the demo branding check.
 
-Each spec went through the same hooks as the earlier ones: `spec-consistency` on the requirements, `verify-after-task` after every task, and `api-contract-sync` when a route changed. The suite went from 468 tests to 544.
+Each spec went through the same hooks as the earlier ones: `spec-consistency` on the requirements, `verify-after-task` after every task, and `api-contract-sync` when a route changed. The suite went from 468 tests to 552.
 
 ## Powers
 
@@ -59,7 +68,7 @@ Each spec went through the same hooks as the earlier ones: `spec-consistency` on
 
 ## Other AI tools we used
 
-Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low partway through, Claude Code did the work until the hackathon credits arrived. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (544 tests) as the rest of the code. These were built that way:
+Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low partway through, Claude Code did the work until the hackathon credits arrived. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (552 tests) as the rest of the code. These were built that way:
 - The steering rebuild (#10) and the `app2-monthly-import` spec and code (#11)
 - KPI thresholds and change since the previous row, semantic status colours, tables that show only whole rows, and the Kiroween theme
 - The `generate_dashboard` MCP tool, which explains each widget the generator chose
