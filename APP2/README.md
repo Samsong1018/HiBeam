@@ -92,6 +92,18 @@ The "This month" text comes from fixed rules, not a language model, so every sen
 
 Savings, investing and retirement lines count the other way round: coming in under budget there is flagged, not praised. The script talks to HiBeam only through its REST API, so nothing in `Web/` changes. The spec is [`.kiro/specs/app2-monthly-import/`](../.kiro/specs/app2-monthly-import/).
 
+### Straight to a PDF
+
+If you'd rather never open HiBeam, one command does the import and writes the report:
+
+```bash
+npm run app2:report -- path/to/december.xlsx --year 2026
+```
+
+It runs the import above, opens the board in headless Chromium and saves `December-2026.pdf` in the folder you ran it from. The month comes from the last row of the `Monthly Spending` sheet. The year is `--year`, or the current year if you leave it out, so pass `--year` when you run a December report in January. The first time on a new board you still run `npm run app2:setup`.
+
+If the workbook fails its sheet check, an upload fails, or Chromium isn't installed, it exits with an error and writes no PDF. Chromium is checked before anything is uploaded. If it's missing, run `npx playwright install --only-shell chromium`. Spec: [`.kiro/specs/app2-report-command/`](../.kiro/specs/app2-report-command/).
+
 ## Notes
 
 - The workbook is stored server-side and only parsed there, read-only. Nothing in it runs. Uploads are capped at 5 MB and must be `.xlsx` or `.csv`.

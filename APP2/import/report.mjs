@@ -137,8 +137,13 @@ export function BuildReport(pSheets, pOptions = {})
     const tmpNetWorth = RowsOf(pSheets, 'networth');
     const tmpDebts = RowsOf(pSheets, 'debts');
 
-    const tmpYear = Number.isInteger(pOptions.year) ? pOptions.year : new Date().getFullYear();
     const tmpMonth = Text(tmpSpending[tmpSpending.length - 1]?.Month, 20) || 'This month';
+    // no --year: a workbook month later than the current month is from last year
+    const tmpNow = new Date();
+    const tmpMonthNumber = MonthNumber(tmpMonth);
+    const tmpYear = Number.isInteger(pOptions.year)
+        ? pOptions.year
+        : tmpNow.getFullYear() - (tmpMonthNumber && tmpMonthNumber > tmpNow.getMonth() + 1 ? 1 : 0);
     const tmpProfileName = RowsOf(pSheets, 'profile').find((pR) => /^name$/i.test(String(pR.Field)))?.Value;
     const tmpName = Text(pOptions.name || tmpProfileName || 'Monthly report', 40);
 
@@ -177,6 +182,22 @@ export function PdfName(pReport)
 {
     const tmpMm = pReport.monthNumber ? `-${String(pReport.monthNumber).padStart(2, '0')}` : '';
     return `money-report-${pReport.year}${tmpMm}.pdf`;
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * November-2026.pdf. The month is the report's, in full, from a fixed list: nothing from
+ * the workbook reaches the file name except which month it is. Throws when it isn't a month.
+ */
+export function PdfFileName(pReport)
+{
+    const tmpName = MONTH_NAMES[(pReport?.monthNumber ?? 0) - 1];
+    const tmpTyped = String(pReport?.month ?? '').trim().toLowerCase();
+    // "Nov", "Sept" and "November" are months; "Novelty" and "Mar/../x" are not
+    if (!tmpName || tmpTyped.length < 3 || !tmpName.toLowerCase().startsWith(tmpTyped)) throw new Error(`The last row of "${SHEETS.spending.name}" has "${pReport?.month}" as its Month, which isn't a month name, so the PDF can't be named.`);
+    if (!Number.isInteger(pReport.year) || pReport.year < 1900 || pReport.year > 2999) throw new Error('The PDF needs a four-digit year.');
+    return `${tmpName}-${pReport.year}.pdf`;
 }
 
 // ------------------------------------------------------------
