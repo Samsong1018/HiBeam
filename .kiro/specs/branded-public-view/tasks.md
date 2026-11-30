@@ -70,3 +70,9 @@ Backend and MCP code use the backend style: `tmp` locals, `p` parameters, Pascal
 - [x] 11. Review before done
   - [x] 11.1 Run the `security-reviewer` agent on the diff and fix its Critical and High findings
     - _Requirements: 8.4_
+
+- [x] 12. Fix: `applyBranding` was never called
+  - [x] 12.1 Call `applyBranding` from `boot()` in `view/main.js` after `createSharing` and `WireExportButton`, with a `previewHref(on)` that adds or removes `?preview=branded`
+    - _Requirements: 4.1, 4.2, 4.3, 5.2, 5.3, 5.4_
+  - [x]* 12.2 Boot test in `tests/branded-public-view-boot.test.mjs`: loads `view/main.js` in a fake DOM; signed out and branded removes the controls and sets `document.title`; branding off is unchanged; the owner's preview link and exit link carry the right URL
+    - _Requirements: 4.1, 4.2, 5.2, 5.3_

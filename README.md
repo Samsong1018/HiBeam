@@ -182,7 +182,7 @@ Sign up and log in, profile and avatar, email change with confirmation, password
 
 Everything Kiro uses lives in [`.kiro/`](.kiro/). Here's what's in there and what it did for us.
 
-Kiro built the core: the auth backend task by task from its spec, the dashboard generator, push sources, and both app boards through our MCP server. We tried the Kiro CLI briefly, couldn't get it working, and used the IDE for everything else. Near the end our Kiro credits ran low, so we finished the last features with Claude Code running inside the Kiro IDE. Our Kiro hooks kept running on everything it saved, so the guardrails we built for Kiro checked its work too. [`docs/KIRO.md`](docs/KIRO.md) lists exactly what was built which way.
+Kiro built the core: the auth backend task by task from its spec, the dashboard generator, push sources, and both app boards through our MCP server. We tried the Kiro CLI briefly, couldn't get it working, and used the IDE for everything else. Partway through, our Kiro credits ran low, so we built with Claude Code running inside the Kiro IDE until the hackathon credits arrived. Then we went back to Kiro for the last three specs. Our Kiro hooks kept running on everything Claude Code saved, so the guardrails we built for Kiro checked its work too. [`docs/KIRO.md`](docs/KIRO.md) lists exactly what was built which way.
 
 ### Specs
 | Spec | What it covers | Status |
@@ -192,6 +192,8 @@ Kiro built the core: the auth backend task by task from its spec, the dashboard 
 | [`push-source`](.kiro/specs/push-source/) | Push sources: an ingest endpoint with a bearer token, hard limits, and an APP1 agent that pushes instead of being fetched | Built and tested. 4 properties in `tests/push-source-p*.test.mjs`. Live on hibeam.somab.dev (migration `003_push_sources.sql` applied). Built by Kiro from the spec |
 | [`table-number-formats`](.kiro/specs/table-number-formats/) | A per-column number format for the table widget, a general skeleton option that APP2's template turns on | Built. 5 properties in `tests/table-format-p*.test.mjs` (unset is the identity, totality, order, faithful digits, normalization), plus unit tests on the real APP2 template |
 | [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties across `tests/app2-import-p1-determinism` (properties 1 and 3), `p2-overspend` (2) and `p4-apply` (4 and 5), plus a live run against HiBeam that ended in a PDF export |
+| [`branded-public-view`](.kiro/specs/branded-public-view/) | A public board can hide HiBeam's chrome and use its own title and logo. APP1 switches it on as "crypt-01 status". Demo accounts can't turn it on or change it | Built by Kiro from the spec. 3 properties in `tests/branded-public-view-p*.test.mjs`, plus `tests/demo-branding.test.mjs` |
+| [`app2-report-command`](.kiro/specs/app2-report-command/) | `npm run app2:report -- <workbook.xlsx>`: runs the monthly import, renders the board headlessly and writes `<Month>-<Year>.pdf` | Built by Kiro from the spec. Properties in `tests/app2-report-p*.test.mjs` (month from the workbook, default year), plus `tests/app2-report.test.mjs` on the sample workbook |
 
 The auth spec is where property-based testing paid off. Each property in `design.md` maps to a `fast-check` test, and one of them found an input that crashed the error handler, which the hand-written unit tests had missed.
 
@@ -361,7 +363,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database — they use in-memory fakes. There are 468 of them, and 78 `fast-check` property assertions across 43 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database — they use in-memory fakes. There are 544 of them, and 98 `fast-check` property assertions across 53 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 
