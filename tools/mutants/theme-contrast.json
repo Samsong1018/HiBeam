@@ -1,0 +1,14 @@
+[
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "0.0722 * lin(b)", "replace": "0.0772 * lin(b)", "note": "blue luminance weight mistyped (0.0722 to 0.0772)" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "(Math.min(l1, l2) + 0.05);", "replace": "(Math.min(l1, l2) + 0.005);", "note": "contrast denominator offset 0.05 changed to 0.005" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);", "replace": "return (l1 + 0.05) / (l2 + 0.05);", "note": "contrast no longer puts the lighter colour on top (not symmetric)" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": ": ((c + 0.055) / 1.055) ** 2.4;\n  };", "replace": ": ((c + 0.055) / 1.055) ** 2.2;\n  };", "note": "luminance gamma exponent 2.4 changed to 2.2" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "const a = s * Math.min(l, 1 - l);", "replace": "const a = s * l;", "note": "hsl conversion drops the min(l, 1-l) chroma term" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "else if (fallback !== null) repl", "replace": "else if (false) repl", "note": "var() fallback is never used" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "if (sel) for (const r of rules) if (r.selector === sel && !r.media) Object.assign(merged, r.decls);", "replace": "if (false) for (const r of rules) if (r.selector === sel && !r.media) Object.assign(merged, r.decls);", "note": "theme block no longer overrides :root (every theme reads as light)" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "(L + 0.3963377774 * a + 0.2158037573 * b) ** 3", "replace": "(L + 0.3963377774 * b + 0.2158037573 * a) ** 3", "note": "oklab a and b swapped in the l channel" },
+  { "file": "tests/theme-contrast-helpers.mjs", "find": "export const TEXT_MIN = 4.5;", "replace": "export const TEXT_MIN = 4.0;", "note": "normal text threshold relaxed from 4.5 to 4.0" },
+  { "file": "Web/frontend/style/style.css", "find": "--color-text-muted: hsl(265 8% 40%);", "replace": "--color-text-muted: hsl(265 8% 54%);", "note": "light muted text lightened (40% to 54%)" },
+  { "file": "Web/frontend/style/style.css", "find": "--color-danger: hsl(352 88% 64%);", "replace": "--color-danger: hsl(352 88% 38%);", "note": "Kiroween danger darkened until it sinks into the card (64% to 38%)" },
+  { "file": "Web/frontend/style/style.css", "find": "--chart-c4: hsl(44 96% 60%);    /* candle */", "replace": "--chart-c4: hsl(30 100% 56%);    /* candle */", "note": "Kiroween candle moved next to pumpkin (chart c4 close to c1)" }
+]

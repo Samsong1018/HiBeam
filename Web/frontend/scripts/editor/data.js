@@ -5,6 +5,7 @@
 // ============================================================
 
 import { parseTime as parseFullTime } from './quiet.js';
+import { safeNumber, safeText } from './safe.js';
 
 export const AGGREGATIONS = {
   sum: { label: 'Sum', fn: (vals) => vals.reduce((a, b) => a + b, 0) },
@@ -45,7 +46,7 @@ export function groupSeries(rows, { xField, yField, agg = 'sum' }) {
   if (!xField || (!yField && agg !== 'count')) return { labels: [], values: [] };
   const groups = new Map();
   rows.forEach((row) => {
-    const key = String(row?.[xField] ?? '—');
+    const key = safeText(row?.[xField] ?? '—', '—');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row?.[yField]);
   });
@@ -71,7 +72,7 @@ export function mergeSeries(seriesList) {
 export function formatNumber(value, { decimals = 0, prefix = '', suffix = '' } = {}) {
   const n = toNumber(value);
   if (n === null) return '—';
-  const safeDecimals = Math.min(Math.max(Number(decimals) || 0, 0), 6);
+  const safeDecimals = Math.min(Math.max(safeNumber(decimals) || 0, 0), 6);
   const abs = Math.abs(n);
   let body;
   if (abs >= 1e9) body = `${(n / 1e9).toFixed(1)}B`;
@@ -89,7 +90,6 @@ export function formatAxisValue(value, { prefix = '', suffix = '', compact = fal
   const n = toNumber(value);
   if (n === null) return '—';
   const abs = Math.abs(n);
-  const sign = n < 0 ? '-' : '';
   let i = compact ? COMPACT_STEPS.findIndex(([size]) => abs >= size) : -1;
   // 999,999 rounds to 1000.0k: promote to the next step so it reads 1M.
   if (i > 0 && Number((abs / COMPACT_STEPS[i][0]).toFixed(1)) >= 1000) i -= 1;
@@ -98,6 +98,8 @@ export function formatAxisValue(value, { prefix = '', suffix = '', compact = fal
   const body = step
     ? `${Number((abs / step[0]).toFixed(1)).toLocaleString()}${step[1]}`
     : abs.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // a small negative that prints as zero is just 0, not -0
+  const sign = n < 0 && /[1-9]/.test(body) ? '-' : '';
   return `${sign}${prefix}${body}${suffix}`;
 }
 
@@ -110,9 +112,18 @@ export const MAX_THRESHOLD_LABEL = 24;
 export const THRESHOLD_TONES = ['warn', 'danger', 'ok'];
 
 const thresholdValue = (v) => {
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string' && v.trim() !== '') return Number(v);
+  // + 0 turns -0 into 0
+  if (typeof v === 'number') return v + 0;
+  if (typeof v === 'string' && v.trim() !== '') return Number(v) + 0;
   return NaN;
+};
+
+// Cut to the cap without leaving half of a surrogate pair at the end.
+const thresholdLabel = (label) => {
+  if (label.length <= MAX_THRESHOLD_LABEL) return label;
+  const cut = label.slice(0, MAX_THRESHOLD_LABEL);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xD800 && last <= 0xDBFF ? cut.slice(0, -1) : cut;
 };
 
 /**
@@ -128,7 +139,7 @@ export function normalizeThresholds(list) {
     .filter((t) => t && typeof t === 'object')
     .map((t) => ({
       value: thresholdValue(t.value),
-      label: typeof t.label === 'string' ? t.label.slice(0, MAX_THRESHOLD_LABEL) : '',
+      label: typeof t.label === 'string' ? thresholdLabel(t.label) : '',
       tone: THRESHOLD_TONES.includes(t.tone) ? t.tone : 'warn',
     }))
     .filter((t) => Number.isFinite(t.value))
@@ -150,10 +161,13 @@ export function thresholdBounds(thresholds) {
   if (!values.length) return null;
   const lo = Math.min(...values);
   const hi = Math.max(...values);
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.05;
+  // hi - lo overflows for lines near both ends of the number range
+  const span = Number.isFinite(hi - lo) ? hi - lo : Number.MAX_VALUE;
+  const pad = (span || Math.abs(hi) || 1) * 0.05;
+  // the padded bounds stay finite, so a line near the largest double does not give Infinity
   return {
-    suggestedMin: lo >= 0 ? Math.max(0, lo - pad) : lo - pad,
-    suggestedMax: hi <= 0 ? Math.min(0, hi + pad) : hi + pad,
+    suggestedMin: Math.max(-Number.MAX_VALUE, lo >= 0 ? Math.max(0, lo - pad) : lo - pad),
+    suggestedMax: Math.min(Number.MAX_VALUE, hi <= 0 ? Math.min(0, hi + pad) : hi + pad),
   };
 }
 
@@ -199,7 +213,9 @@ export function foldPieSlices(data, topN = 0) {
   const kept = index.slice(0, limit);
   const rest = index.slice(limit).reduce((sum, i) => sum + num(values[i]), 0);
   const labels = kept.map((i) => data.labels[i]);
-  const otherLabel = labels.includes('Other') ? 'All other' : 'Other';
+  // never reuse the name of a kept slice: Other, then All other, then All other (2) ...
+  let otherLabel = 'Other';
+  for (let n = 1; labels.includes(otherLabel); n += 1) otherLabel = n === 1 ? 'All other' : `All other (${n})`;
   return {
     ...data,
     labels: [...labels, otherLabel],
@@ -247,8 +263,13 @@ export function parseTime(value) {
 export function bucketStart(ms, bucket) {
   const d = new Date(ms);
   switch (bucket) {
-    case 'minute': d.setSeconds(0, 0); return d.getTime();
-    case 'hour': d.setMinutes(0, 0, 0); return d.getTime();
+    // Arithmetic on the offset in force at `ms`, not setSeconds/setMinutes: those re-read the local
+    // time, and in the repeated hour of a DST fall-back they land on the first occurrence, an hour early.
+    case 'minute': return ms - (((ms % 60000) + 60000) % 60000);
+    case 'hour': {
+      const local = ms - d.getTimezoneOffset() * 60000;
+      return ms - (((local % 3600000) + 3600000) % 3600000);
+    }
     case 'day': return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     case 'week': return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
     case 'month': return new Date(d.getFullYear(), d.getMonth(), 1).getTime();

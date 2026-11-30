@@ -1,0 +1,14 @@
+[
+ { "file": "APP2/import/report.mjs", "find": "const MAX_OVER_NAMED = 2;", "replace": "const MAX_OVER_NAMED = 1;", "note": "caption names only the largest overspend" },
+ { "file": "APP2/import/report.mjs", "find": "const WARN_SHARE = 0.95;", "replace": "const WARN_SHARE = 0.9;", "note": "warning threshold at 90% of the budget instead of 95%" },
+ { "file": "APP2/import/report.mjs", "find": ".sort((pA, pB) => pB.over - pA.over || pA.index - pB.index);", "replace": ".sort((pA, pB) => pB.over - pA.over || pB.index - pA.index);", "note": "equal overspends listed last row first" },
+ { "file": "APP2/import/report.mjs", "find": "pD.apr > pBest.apr", "replace": "pD.apr >= pBest.apr", "note": "debt APR tie goes to the later debt" },
+ { "file": "APP2/import/report.mjs", "find": "came in ${Money(tmpBudget - tmpActual)} under", "replace": "came in ${Money(tmpBudget)} under", "note": "savings shortfall shows the target instead of the amount under it" },
+ { "file": "APP2/import/report.mjs", "find": "if (pRows.length < 2) return null;", "replace": "if (pRows.length <= 2) return null;", "note": "net worth and spending sentences need three rows" },
+ { "file": "APP2/import/report.mjs", "find": ".filter((pD) => pD.name && pD.apr !== null && (pD.balance ?? 1) > 0);", "replace": ".filter((pD) => pD.name && pD.apr !== null && (pD.balance ?? 1) >= 0);", "note": "a paid-off debt (balance 0) can be first in line for payments" },
+ { "file": "APP2/import/report.mjs", "find": "higherIs: 'bad' }", "replace": "higherIs: 'good' }", "note": "spent KPI treats a higher value as good" },
+ { "file": "APP2/import/report.mjs", "find": "w_note: (pR) => ({ body: pR.caption }),", "replace": "w_note: (pR) => ({ body: pR.name }),", "note": "text box gets the name instead of the caption" },
+ { "file": "APP2/import/workbook.mjs", "find": "if (tmpStat.size > MAX_BYTES)", "replace": "if (tmpStat.size >= MAX_BYTES)", "note": "a workbook of exactly 5 MB is rejected" },
+ { "file": "APP2/import/monthly-import.mjs", "find": "tmpYear <= 2999", "replace": "tmpYear < 2999", "note": "--year 2999 rejected" },
+ { "file": "APP2/import/monthly-import.mjs", "find": "if (tmpTest?.status !== 'ok')", "replace": "if (false)", "note": "a failed source test no longer stops the run before the board update" }
+]

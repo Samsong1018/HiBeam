@@ -160,3 +160,14 @@ test('packSourceKey builds the { url, token } blob the connector reads', () => {
 
   assert.deepEqual(JSON.parse(packSourceKey('json', { url: 'https://a.test/d.json', path: 'data' })), { url: 'https://a.test/d.json', path: 'data' });
 });
+
+// String() or Number() throws on each of these. {"valueOf":{}} alone does not (toString still works), so it is added to the no-throw checks only.
+const HOSTILE = [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }];
+
+test('groupSeries and formatNumber survive row values and decimals that cannot be read', () => {
+  HOSTILE.forEach((bad) => {
+    const { labels } = groupSeries([{ k: bad, v: 1 }, { k: 'a', v: 2 }], { xField: 'k', yField: 'v' });
+    assert.deepEqual([...labels].sort(), ['a', '—']);
+    assert.equal(formatNumber(1234, { decimals: bad }), '1,234');
+  });
+});

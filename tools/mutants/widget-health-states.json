@@ -1,0 +1,74 @@
+[
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "return { quiet: now - seen > quietAfter * 60000, lastSeen: seen, field };",
+    "replace": "return { quiet: now - seen >= quietAfter * 60000, lastSeen: seen, field };",
+    "note": "quiet at exactly the window (boundary > became >=)"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (n >= EPOCH_S_MIN && n < EPOCH_MS_MIN) return n * 1000;",
+    "replace": "if (n > EPOCH_S_MIN && n < EPOCH_MS_MIN) return n * 1000;",
+    "note": "epoch seconds lower bound off by one"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (n >= EPOCH_MS_MIN && n < EPOCH_MS_MAX) return n;",
+    "replace": "if (n >= EPOCH_MS_MIN && n <= EPOCH_MS_MAX) return n;",
+    "note": "epoch ms upper bound off by one"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (t !== null && (newest === null || t > newest)) newest = t;",
+    "replace": "if (t !== null && (newest === null || t < newest)) newest = t;",
+    "note": "lastSeen returns the oldest timestamp, not the newest"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "return parsed / present.length >= 0.8;",
+    "replace": "return parsed / present.length > 0.8;",
+    "note": "time column needs more than 80% parseable, not 80%"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (hours < 48) return `${hours} h`;",
+    "replace": "if (hours <= 48) return `${hours} h`;",
+    "note": "age switches to days one hour late"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "const field = quietField || findTimeField(rows);",
+    "replace": "const field = findTimeField(rows) || quietField;",
+    "note": "auto-detected column wins over the chosen quietField"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (!quietAfter) return { quiet: false, lastSeen: null, field: '' };",
+    "replace": "if (quietAfter < 0) return { quiet: false, lastSeen: null, field: '' };",
+    "note": "quiet check no longer off when quietAfter is 0"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "return reason === 'unreachable'",
+    "replace": "return reason !== 'unreachable'",
+    "note": "stale and unreachable wording swapped"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "const heard = seenAt ? `last heard ${ageText(now - seenAt)} ago` : 'no word yet';",
+    "replace": "const heard = seenAt ? `last heard ${ageText(seenAt - now)} ago` : 'no word yet';",
+    "note": "last-heard age computed backwards"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "(sign === '-' ? -1 : 1)",
+    "replace": "(sign === '-' ? 1 : -1)",
+    "note": "nginx timezone offset sign flipped"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/quiet.js",
+    "find": "if (minutes < 1) return 'under a minute';",
+    "replace": "if (minutes <= 1) return 'under a minute';",
+    "note": "one minute reads as under a minute"
+  }
+]

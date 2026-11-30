@@ -11,10 +11,11 @@ import { AGGREGATIONS, aggregate, groupSeries, mergeSeries, bucketSeries, mergeT
 import { createChart } from './charts.js';
 import { kpiStatus, kpiDelta, deltaTone, sparklinePoints } from './kpi.js';
 import { toneOf, isToneColumn } from './semantic.js';
-import { staleState, quietText } from './quiet.js';
+import { quietText, keepLastRows, widgetHealth } from './quiet.js';
 import { fitRows } from './fit-rows.js';
 import { formatLookup, formatTableCell } from './table-format.js';
 import { renderGauge, renderStatus, statusFlag } from './render-gauge-status.js';
+import { safeNumber } from './safe.js';
 
 const noop = () => {};
 
@@ -141,7 +142,7 @@ function renderTable(body, widget, rows) {
   const all = fieldsOf(rows).map((f) => f.name);
   const columns = widget.config.columns.filter((c) => all.includes(c));
   const shown = columns.length ? columns : all;
-  const limit = Math.min(Math.max(Number(widget.config.limit) || 50, 1), 500);
+  const limit = Math.min(Math.max(safeNumber(widget.config.limit) || 50, 1), 500);
   const formatFor = formatLookup(widget.config.columnFormats);
   const wrap = h('div', { class: 'widget-table-wrap widget-nodrag' },
     h('table', { class: 'widget-table' },
@@ -182,16 +183,6 @@ function chartData(widget, rowSets, sources) {
 // ------------------------------------------------------------
 // Problem states: no rows, a field that's gone, a failed load
 // ------------------------------------------------------------
-function missingField(type, bindings, rowSets) {
-  for (let i = 0; i < bindings.length; i += 1) {
-    const rows = rowSets[i];
-    if (!rows.length) continue;
-    const gone = neededFields(type, bindings[i]).find((f) => !rows.some((r) => r && typeof r === 'object' && f in r));
-    if (gone) return { field: gone, sourceId: bindings[i].sourceId };
-  }
-  return null;
-}
-
 // fields a binding reads that must exist in the rows (count ignores y, except
 // on types without an aggregate, like the uptime strip's status column)
 function neededFields(type, b) {
@@ -243,19 +234,8 @@ async function loadRows(bindings, registry) {
   try {
     return { rowSets: await Promise.all(bindings.map((b) => registry.rows(b.sourceId))) };
   } catch (err) {
-    const kept = bindings.map((b) => registry.lastGood?.(b.sourceId) || null);
-    if (kept.every(Boolean)) {
-      return { rowSets: kept.map((k) => k.rows), unreachable: Math.min(...kept.map((k) => k.at)) };
-    }
-    return { error: err };
+    return keepLastRows(err, bindings.map((b) => registry.lastGood?.(b.sourceId) || null));
   }
-}
-
-function quietCheck(widget, rowSets) {
-  const states = rowSets.map((rows) => staleState(rows, widget.config));
-  const stale = states.filter((st) => st.quiet);
-  if (!stale.length) return null;
-  return Math.max(...stale.map((st) => st.lastSeen));
 }
 
 async function renderData(body, widget, registry, isCurrent, opts) {
@@ -269,7 +249,14 @@ async function renderData(body, widget, registry, isCurrent, opts) {
   const loaded = await loadRows(bindings, registry);
   if (!isCurrent()) return noop;
   clear(body);
-  if (loaded.error) {
+  const health = widgetHealth({
+    error: loaded.error,
+    rowSets: loaded.rowSets,
+    needed: bindings.map((b) => neededFields(widget.type, b)),
+    unreachable: loaded.unreachable,
+    config: widget.config,
+  });
+  if (health.state === 'error') {
     const reason = loaded.error?.message && loaded.error.message !== 'Source unavailable' ? loaded.error.message : '';
     body.append(problem('Couldn\'t load this source', reason || (opts.readOnly ? 'It may be down. This will try again on the next refresh.' : 'Check the connection in the Sources panel.'), 'is-error', opts.retry));
     return noop;
@@ -277,12 +264,12 @@ async function renderData(body, widget, registry, isCurrent, opts) {
 
   let { rowSets } = loaded;
   const sources = bindings.map((b) => registry.byId(b.sourceId));
-  if (rowSets.every((rows) => !rows.length)) {
+  if (health.state === 'empty') {
     body.append(problem('No rows yet', `${sources[0]?.name || 'This source'} came back empty.`, 'is-empty', opts.retry));
     return noop;
   }
-  const gone = missingField(widget.type, bindings, rowSets);
-  if (gone) {
+  if (health.state === 'missing') {
+    const gone = { field: health.missing.field, sourceId: bindings[health.missing.index].sourceId };
     const name = registry.byId(gone.sourceId)?.name || 'this source';
     body.append(problem(`No "${gone.field}" column`, opts.readOnly
       ? `${name} doesn't send that column any more.`
@@ -306,11 +293,7 @@ async function renderData(body, widget, registry, isCurrent, opts) {
     cleanup = () => chart.destroy();
   }
 
-  if (loaded.unreachable) markQuiet(body, 'unreachable', loaded.unreachable);
-  else {
-    const seenAt = quietCheck(widget, rowSets);
-    if (seenAt) markQuiet(body, 'stale', seenAt);
-  }
+  if (health.quiet) markQuiet(body, health.quiet.reason, health.quiet.seenAt);
   return cleanup;
 }
 

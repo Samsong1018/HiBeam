@@ -68,3 +68,33 @@ test('board theme: only known themes survive, and the backend accepts them', () 
   const bad = validateDashboardDefinition({ ...base, theme: 'neon' });
   assert.equal(bad.ok, false);
 });
+
+// Counterexamples the generate-dashboard-tool properties found (Property 3), pinned.
+test('a number field that no KPI or chart uses is table only, not "summed by the KPI and charts"', () => {
+  const rows = Array.from({ length: 8 }, (_, i) => ({ day: `2026-03-0${i + 1}`, a: i, b: i + 1, c: i + 2, d: i + 3 }));
+  const reasons = why(rows);
+  assert.match(reasons.a, /KPI and charts sum it/);
+  assert.match(reasons.d, /only shown in the table/);
+  assert.doesNotMatch(reasons.d, /KPI|chart/);
+});
+
+test('a unique label with other charts available is not explained as a bar axis', () => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({ day: `2026-03-0${i + 1}`, item: `item-${i}`, amount: i + 1 }));
+  assert.doesNotMatch(why(rows).item, /x axis/);
+  assert.match(why(rows).item, /only shown in the table/);
+});
+
+test('a timestamp with no number field has no line chart, and the reason says so', () => {
+  const rows = [{ day: '2026-03-02' }, { day: '2026-03-01' }];
+  assert.match(why(rows).day, /no line chart is built/);
+});
+
+test('a category whose measure is a level gets a bar but no pie, and the reason says why', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ region: `r${i % 3}`, balance: 100 + i }));
+  assert.match(why(rows).region, /a bar but no pie \("balance" is not summed/);
+});
+
+test('a second category field is only shown in the table', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ region: `r${i % 3}`, plan: `p${i % 2}`, amount: i }));
+  assert.match(why(rows).plan, /only shown in the table/);
+});

@@ -87,7 +87,7 @@ Round 1 left six mutants alive in both suites (2, 4, 9, 14, 28, 29). I gave that
 | 4 | `tests/generator-p13-band-fills-width.test.mjs` |
 | 9 | `tests/table-format-p6-decimals-range.test.mjs` |
 | 14 | `tests/auth-p23-change-password-differs.test.mjs` |
-| 28 | `tests/app2-import-p5-debt-tie.test.mjs` |
+| 28 | `tests/app2-import-p7-debt-tie.test.mjs` |
 | 29 | `tests/app2-import-p6-percent-amounts.test.mjs` |
 
 Round 2 used the same tool and the same 29 mutants. It ran on a copy of the working tree, so it includes the new test files and the other uncommitted work of that day. I did not repeat it, so every row below is a single run.

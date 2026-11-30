@@ -1,0 +1,14 @@
+[
+  { "file": "Web/frontend/scripts/editor/kpi.js", "find": "n >= limit", "replace": "n > limit", "note": "higher is bad: a value equal to a threshold no longer trips it" },
+  { "file": "Web/frontend/scripts/editor/kpi.js", "find": "n <= limit", "replace": "n < limit", "note": "higher is good: a value equal to a threshold no longer trips it" },
+  { "file": "Web/frontend/scripts/editor/kpi.js", "find": "Number.isFinite(delta) ? delta : null", "replace": "delta", "note": "an overflowing change is shown as Infinity instead of hidden" },
+  { "file": "Web/frontend/scripts/editor/kpi.js", "find": "filter((n) => n !== null).length < 2", "replace": "filter((n) => n !== null).length < 1", "note": "a single numeric row gets a change figure" },
+  { "file": "Web/frontend/scripts/editor/semantic.js", "find": "if (n < 300) return 'ok';", "replace": "if (n <= 300) return 'ok';", "note": "HTTP 300 reads as success instead of redirect" },
+  { "file": "Web/frontend/scripts/editor/semantic.js", "find": "n > 599", "replace": "n > 600", "note": "HTTP 600 reads as a server error" },
+  { "file": "Web/frontend/scripts/editor/semantic.js", "find": "return n < 500 ? 'warn' : 'danger';", "replace": "return n <= 500 ? 'warn' : 'danger';", "note": "HTTP 500 reads as a client error" },
+  { "file": "Web/frontend/scripts/editor/semantic.js", "find": "const CODE_FIELD = /(status|code)$/i;", "replace": "const CODE_FIELD = /(status|code)/i;", "note": "a field named status_text is read as an HTTP code field" },
+  { "file": "Web/frontend/scripts/editor/semantic.js", "find": "|crashed|", "replace": "|", "note": "the word crashed no longer reads as danger" },
+  { "file": "Web/frontend/scripts/editor/fit-rows.js", "find": "if (used > room) break;", "replace": "if (used >= room) break;", "note": "a row that exactly fills the box is hidden" },
+  { "file": "Web/frontend/scripts/editor/fit-rows.js", "find": "Math.max(countFitting(rows), 1)", "replace": "countFitting(rows)", "note": "a box too short for one row shows no rows" },
+  { "file": "Web/frontend/scripts/editor/fit-rows.js", "find": "n === 1 ? '' : 's'", "replace": "n === 1 ? 's' : ''", "note": "button says '+1 more rows' and '+5 more row'" }
+]

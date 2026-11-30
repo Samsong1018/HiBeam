@@ -10,6 +10,7 @@
 import { WIDGET_TYPES } from './widget-types.js';
 import { profileFields, explainSection } from './generator.js';
 import { groupSeries } from './data.js';
+import { safeNumber, safeText } from './safe.js';
 
 // The generator doesn't export its pie limit (MAX_PIE_SLICES), so it is repeated here.
 // tests/lint.test.mjs checks it against generator output.
@@ -24,7 +25,7 @@ const MARK_LEVEL = 'is a level (';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const asArray = (v) => (Array.isArray(v) ? v : []);
-const text = (v, max = 60) => String(v ?? '').slice(0, max);
+const text = (v, max = 60) => safeText(v ?? '').slice(0, max);
 
 function rowsFor(rowsBySourceId, sourceId) {
   if (!isObject(rowsBySourceId) || typeof sourceId !== 'string' || !Object.hasOwn(rowsBySourceId, sourceId)) return null;
@@ -136,7 +137,7 @@ export function lintDashboard(definition, rowsBySourceId) {
     const checked = { ...widget, config };
     const who = nameOf(checked);
 
-    if (Number(config.quietAfter) > 0 && !(typeof config.quietField === 'string' && config.quietField)) {
+    if (safeNumber(config.quietAfter) > 0 && !(typeof config.quietField === 'string' && config.quietField)) {
       out.push({ widgetId: widget.id, severity: 'warn', rule: 'quiet-without-field', message: `${who} has quietAfter set but no quietField; name the timestamp column, because public links can't auto-detect it.` });
     }
 
