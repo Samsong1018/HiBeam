@@ -1,0 +1,74 @@
+[
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "Number((abs / COMPACT_STEPS[i][0]).toFixed(1)) >= 1000) i -= 1;",
+  "replace": "Number((abs / COMPACT_STEPS[i][0]).toFixed(1)) > 1000) i -= 1;",
+  "note": "compact axis: a value that rounds to exactly 1000 of a step is not promoted (1000.0k)"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "return `${sign}${prefix}${body}${suffix}`;",
+  "replace": "return `${prefix}${sign}${body}${suffix}`;",
+  "note": "axis value puts the minus sign after the prefix ($-5k)"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "const keep = new Set([...index].sort(byValue('desc')).slice(0, limit));",
+  "replace": "const keep = new Set([...index].sort(byValue('desc')).slice(0, limit + 1));",
+  "note": "top N keeps one bar too many"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "const rest = index.slice(limit).reduce(",
+  "replace": "const rest = index.slice(limit + 1).reduce(",
+  "note": "pie Other drops the largest folded slice from its total"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "if (!limit || limit >= data.labels.length - 1) return",
+  "replace": "if (!limit || limit >= data.labels.length) return",
+  "note": "pie folds a single slice into Other (boundary off by one)"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "if (out.length > max) return null;",
+  "replace": "if (out.length >= max) return null;",
+  "note": "gap filling refuses a span of exactly the cap"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "return keys.map((k) => (byKey.has(k) ? byKey.get(k) : null));",
+  "replace": "return keys.map((k) => (byKey.has(k) ? byKey.get(k) : 0));",
+  "note": "empty buckets become 0 instead of a gap"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "if (va === null || vb === null) return (va === null) - (vb === null);",
+  "replace": "if (va === null || vb === null) return (vb === null) - (va === null);",
+  "note": "bar sort puts missing values first"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "case 'week': return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();",
+  "replace": "case 'week': return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();",
+  "note": "weeks start on Sunday, not Monday"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/gauge.js",
+  "find": "return Math.min(Math.max(f, 0), 1);",
+  "replace": "return Math.max(f, 0);",
+  "note": "gauge fraction no longer clamped at 1"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/combo.js",
+  "find": "count < 2) return 'bar';",
+  "replace": "count < 1) return 'bar';",
+  "note": "a single series can be drawn as a line"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/status-strip.js",
+  "find": "const recent = checks.slice(-count).map(",
+  "replace": "const recent = checks.slice(0, count).map(",
+  "note": "uptime strip keeps the oldest checks instead of the newest"
+ }
+]

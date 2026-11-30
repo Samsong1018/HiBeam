@@ -247,3 +247,58 @@ test('public links get the strip\'s time column; the backend accepts both types'
   const result = validateDashboardDefinition(DEF);
   assert.ok(!result?.error, JSON.stringify(result?.error));
 });
+
+// Found by tests/chart-options-p6-gauge-fraction.test.mjs: a range of 0 to 5e-324 gave null for -1,
+// because the division overflowed before the clamp.
+test('gaugeFraction clamps before dividing, so a tiny range still gives 0 or 1', () => {
+  assert.equal(gaugeFraction(-1, 0, 5e-324), 0);
+  assert.equal(gaugeFraction(1, 0, 5e-324), 1);
+  assert.equal(gaugeFraction(-1e308, -1e308, 1e308), 0);
+  assert.equal(gaugeFraction(1e308, -1e308, 1e308), 1);
+});
+
+// Found by tests/chart-options-p8-uptime-strip.test.mjs: 57 / 100 * 100 is 56.99999999999999, so the
+// floor gave 56%. uptimeText now adds 1e-9 before flooring.
+test('uptimeText floors the exact percent: 57 of 100 is 57%, 29 of 100 is 29%', () => {
+  assert.equal(uptimeText(57 / 100), '57%');
+  assert.equal(uptimeText(116 / 400), '29%');
+});
+
+// Found by tests/layout-templates-p8-hostile-import.test.mjs (bugs 6 and 7 in layout-templates/results.md).
+test('normalizeWidget ignores a widget type that is an inherited property name', () => {
+  for (const type of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', 'isPrototypeOf']) {
+    assert.deepEqual(normalizeDashboard({ widgets: [{ type }] }).widgets, [], type);
+  }
+  assert.equal(normalizeDashboard({ widgets: [{ type: 'kpi' }] }).widgets.length, 1);
+});
+
+test('normalizeDashboard survives a key like toString holding an object, in every field it reads', () => {
+  const hostile = JSON.parse('{"toString":{},"valueOf":{}}');
+  for (const type of Object.keys(WIDGET_TYPES)) {
+    const config = Object.fromEntries(Object.keys(WIDGET_TYPES[type].defaults).map((k) => [k, hostile]));
+    const dash = normalizeDashboard({
+      name: hostile, theme: hostile, branding: hostile, grid: { columns: hostile, showGrid: hostile },
+      widgets: [{ type, id: hostile, x: hostile, y: hostile, w: hostile, h: hostile, config }],
+    });
+    assert.equal(dash.widgets.length, 1, type);
+    assert.equal(typeof dash.widgets[0].id, 'string', type);
+  }
+});
+
+// String() or Number() throws on each of these. {"valueOf":{}} alone does not (toString still works), so it is added to the no-throw checks only.
+const HOSTILE = [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }];
+
+test('gauge and status settings fall back to defaults for values that cannot be read as numbers', () => {
+  HOSTILE.forEach((bad) => {
+    assert.equal(normalizeGaugeConfig({ decimals: bad }).decimals, 0);
+    assert.equal(normalizeStatusConfig({ slots: bad }).slots, normalizeStatusConfig({}).slots);
+  });
+});
+
+test('statusStrips treats an unreadable service name or status as blank instead of throwing', () => {
+  HOSTILE.forEach((bad) => {
+    const strips = statusStrips([{ svc: bad, st: 'ok' }, { svc: 'web', st: bad }], { xField: 'svc', yField: 'st' });
+    assert.deepEqual(strips.map((s) => s.name).sort(), ['(blank)', 'web']);
+    assert.equal(strips.find((s) => s.name === 'web').filled, 0);
+  });
+});

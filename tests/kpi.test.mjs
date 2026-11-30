@@ -81,3 +81,11 @@ test('property: normalizeKpiConfig always yields finite-or-null thresholds', () 
     return [c.warnAt, c.alertAt].every((v) => v === null || Number.isFinite(v));
   }));
 });
+
+test('delta tone: a change that is not a finite number is flat, not good or bad', () => {
+  // found by tests/kpi-alerts-and-status-colours-p5-delta-tone.test.mjs: NaN and Infinity were read as a real move
+  for (const delta of [NaN, Infinity, -Infinity, undefined]) {
+    assert.equal(deltaTone(delta, { higherIs: 'good' }), 'flat', String(delta));
+    assert.equal(deltaTone(delta, { higherIs: 'bad' }), 'flat', String(delta));
+  }
+});

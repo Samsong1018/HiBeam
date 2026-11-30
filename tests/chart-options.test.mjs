@@ -168,3 +168,23 @@ test('review fixes: compact promotes at step edges, pie never folds a single sli
   assert.deepEqual(fold(pie, 2).labels, ['a', 'b', 'c']);
   assert.deepEqual(fold({ ...pie, labels: ['a', 'b', 'c', 'd'], series: [{ values: [4, 3, 2, 1] }] }, 2).labels, ['a', 'b', 'Other']);
 });
+
+// Found by tests/chart-options-p1-axis-compact.test.mjs (shrunk to -5e-324) and p3-pie-fold.test.mjs.
+test('formatAxisValue: a negative that prints as zero has no minus sign', () => {
+  assert.equal(formatAxisValue(-5e-324), '0');
+  assert.equal(formatAxisValue(-0.004, { prefix: '$' }), '$0');
+  assert.equal(formatAxisValue(-0.004, { compact: true, suffix: '%' }), '0%');
+  assert.equal(formatAxisValue(-0.005), '-0.01');
+  assert.equal(formatAxisValue(-1, { compact: true }), '-1');
+});
+
+test('foldPieSlices: the Other slice never takes the name of a kept slice', () => {
+  const pie = {
+    labels: ['h', 'All other', 'Other', 'f', 'c', 'b'],
+    series: [{ label: 's', values: [4, 18, 12, 0, 0, 18] }],
+  };
+  const out = foldPieSlices(pie, 4);
+  assert.deepEqual(out.labels, ['All other', 'b', 'Other', 'h', 'All other (2)']);
+  assert.equal(out.otherIndex, 4);
+  assert.equal(sum(out.series[0].values), 52);
+});

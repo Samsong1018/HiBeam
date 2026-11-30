@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import fc from 'fast-check';
 
+import { safeNumber, safeText } from '../Web/frontend/scripts/editor/safe.js';
 import { parseTime, findTimeField, lastSeen, staleState, normalizeQuietConfig, ageText, quietText } from '../Web/frontend/scripts/editor/quiet.js';
 import { normalizeDashboard } from '../Web/frontend/scripts/editor/model.js';
 
@@ -29,6 +30,18 @@ test('parseTime refuses values that carry no date', () => {
   ['14:05', '42', 42, 'Nov', '', '   ', null, undefined, true, {}, 'cpu 42%', '2026-13-45T99:99'].forEach((v) => {
     assert.equal(parseTime(v), null, `${JSON.stringify(v)} should not parse`);
   });
+});
+
+// Found by widget-health-states property 2: these used to roll over into another day.
+test('parseTime refuses dates and clock times that do not exist', () => {
+  ['2026-02-31', '2026-02-29', '2100-02-29', '2026-04-31T10:00:00Z', '2026-13-01', '2026-00-10', '2026-11-00', '2026-11-24T25:00:00Z',
+    '2026-11-24T24:30:00Z', '2026-11-24T12:60:00Z', '2026-11-24T12:00:60Z',
+    '31/Feb/2026:10:00:00', '00/Nov/2026:10:00:00', '24/Nov/2026:99:99:99 +0000', '24/Nov/2026:24:00:00', '24/Nov/2026:10:00:00 +9999'].forEach((v) => {
+    assert.equal(parseTime(v), null, `${v} should not parse`);
+  });
+  assert.equal(parseTime('2028-02-29'), Date.UTC(2028, 1, 29));
+  assert.equal(parseTime('2000-02-29T00:00:00Z'), Date.UTC(2000, 1, 29));
+  assert.equal(parseTime('2026-11-24T24:00:00Z'), Date.UTC(2026, 10, 25), 'ISO end of day stays valid');
 });
 
 test('findTimeField picks the timestamp column, not clock labels or numbers', () => {
@@ -118,4 +131,28 @@ test('public projection sends the quiet time column only when the check is on', 
   const allowed = AllowedFields(def);
   assert.deepEqual([...allowed.get('s1')].sort(), ['cpuPct', 'sampledAt']);
   assert.deepEqual([...allowed.get('s2')], ['memPct']);
+});
+
+// String() or Number() throws on each of these. {"valueOf":{}} alone does not (toString still works), so it is added to the no-throw checks only.
+const HOSTILE = [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }];
+
+test('normalizeQuietConfig gives the default for a quietAfter or quietField that cannot be read (seed -1423498428)', () => {
+  assert.deepEqual(normalizeQuietConfig({ quietAfter: { toString: false } }), { quietAfter: 0, quietField: '' });
+  HOSTILE.forEach((bad) => {
+    assert.deepEqual(normalizeQuietConfig({ quietAfter: bad, quietField: bad }), { quietAfter: 0, quietField: '' });
+    assert.equal(staleState([{ t: '2020-01-01T00:00:00Z' }], { quietAfter: bad }).quiet, false);
+  });
+  assert.doesNotThrow(() => normalizeQuietConfig({ quietAfter: { valueOf: {} }, quietField: { valueOf: {} } }));
+});
+
+test('safeNumber and safeText read values like Number and String, and do not throw on {"toString":{}}', () => {
+  [0, 5, '12', '', null, undefined, true, 'x', [7]].forEach((v) => {
+    assert.ok(Object.is(safeNumber(v), Number(v)), `safeNumber(${JSON.stringify(v)})`);
+    assert.equal(safeText(v), String(v));
+  });
+  HOSTILE.forEach((bad) => {
+    assert.ok(Number.isNaN(safeNumber(bad)));
+    assert.equal(safeText(bad), '');
+    assert.equal(safeText(bad, '—'), '—');
+  });
 });

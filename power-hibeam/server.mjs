@@ -7019,7 +7019,7 @@ var require_formats = __commonJS({
       email: /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i
     };
     exports.formatNames = Object.keys(exports.fullFormats);
-    function isLeapYear(year) {
+    function isLeapYear2(year) {
       return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     }
     var DATE = /^(\d\d\d\d)-(\d\d)-(\d\d)$/;
@@ -7031,7 +7031,7 @@ var require_formats = __commonJS({
       const year = +matches[1];
       const month = +matches[2];
       const day = +matches[3];
-      return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
+      return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear2(year) ? 29 : DAYS[month]);
     }
     function compareDate(d1, d2) {
       if (!(d1 && d2))
@@ -36965,9 +36965,26 @@ var WIDGET_TYPES = {
   }
 };
 
+// Web/frontend/scripts/editor/safe.js
+function safeNumber(value) {
+  try {
+    return Number(value);
+  } catch {
+    return NaN;
+  }
+}
+function safeText(value, fallback = "") {
+  try {
+    return String(value);
+  } catch {
+    return fallback;
+  }
+}
+
 // Web/frontend/scripts/editor/quiet.js
 var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 var ISO_DATE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+var ISO_PARTS = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/;
 var CLF_DATE = /^(\d{1,2})\/([A-Za-z]{3})\/(\d{4}):(\d{2}):(\d{2}):(\d{2})(?:\s*([+-])(\d{2})(\d{2}))?$/;
 var EPOCH_MS_MIN = 1e12;
 var EPOCH_S_MIN = 1e9;
@@ -36978,10 +36995,23 @@ function fromEpoch(n) {
   if (n >= EPOCH_S_MIN && n < EPOCH_MS_MIN) return n * 1e3;
   return null;
 }
+function isLeapYear(year) {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+function daysInMonth(year, month) {
+  return [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month];
+}
+function realMoment(year, month, day, hh, mm, ss) {
+  if (month < 0 || month > 11 || day < 1 || day > daysInMonth(year, month)) return false;
+  if (mm > 59 || ss > 59) return false;
+  return hh <= 23 || hh === 24 && mm === 0 && ss === 0;
+}
 function fromClf(match) {
   const [, d, mon, y, hh, mm, ss, sign, oh, om] = match;
   const month = MONTHS[mon.toLowerCase()];
   if (month === void 0) return null;
+  if (!realMoment(Number(y), month, Number(d), Number(hh), Number(mm), Number(ss)) || Number(hh) === 24) return null;
+  if (sign && (Number(oh) > 23 || Number(om) > 59)) return null;
   const utc = Date.UTC(Number(y), month, Number(d), Number(hh), Number(mm), Number(ss));
   const offset = sign ? (Number(oh) * 60 + Number(om)) * 6e4 * (sign === "-" ? -1 : 1) : 0;
   return utc - offset;
@@ -36995,6 +37025,8 @@ function parseTime(value) {
   const clf = CLF_DATE.exec(text2);
   if (clf) return fromClf(clf);
   if (!ISO_DATE.test(text2)) return null;
+  const [, y, mo, d, hh = "0", mi = "0", ss = "0"] = ISO_PARTS.exec(text2);
+  if (!realMoment(Number(y), Number(mo) - 1, Number(d), Number(hh), Number(mi), Number(ss))) return null;
   const ms = Date.parse(text2.replace(" ", "T"));
   return Number.isFinite(ms) ? ms : null;
 }
@@ -37023,7 +37055,7 @@ function groupSeries(rows, { xField, yField, agg = "sum" }) {
   if (!xField || !yField && agg !== "count") return { labels: [], values: [] };
   const groups = /* @__PURE__ */ new Map();
   rows.forEach((row) => {
-    const key = String(row?.[xField] ?? "\u2014");
+    const key = safeText(row?.[xField] ?? "\u2014", "\u2014");
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(row?.[yField]);
   });
@@ -37324,32 +37356,77 @@ function generateDashboard(current, inputs, { mode, makeId }) {
   if (generated.some((w) => w.y > MAX_Y)) return { dashboard: current, error: "too_tall" };
   return { dashboard: { name: current.name, grid: { ...current.grid }, widgets: [...kept, ...generated] }, error: null };
 }
-function fieldReason(f, ctx) {
-  const { orderedAxis, time: time3, reverse } = ctx;
+function usedFields(widgets) {
+  const used = { y: /* @__PURE__ */ new Map(), x: /* @__PURE__ */ new Map(), bars: /* @__PURE__ */ new Map(), reversedKpi: false };
+  widgets.forEach((w) => {
+    if (!["kpi", "line", "bar", "pie"].includes(w.type)) return;
+    if (w.type === "kpi" && w.config.reverseData) used.reversedKpi = true;
+    (w.config.bindings || []).forEach((b) => {
+      if (b.yField) {
+        const entry = used.y.get(b.yField) || { kpi: null, chart: null };
+        if (w.type === "kpi") entry.kpi = entry.kpi || b.agg;
+        else entry.chart = entry.chart || b.agg;
+        used.y.set(b.yField, entry);
+      }
+      if (b.xField) {
+        used.x.set(b.xField, /* @__PURE__ */ new Set([...used.x.get(b.xField) || [], w.type]));
+        if (w.type === "bar" && !used.bars.has(b.xField)) used.bars.set(b.xField, b);
+      }
+    });
+  });
+  return used;
+}
+function numberReason(f, ctx) {
   const n = `"${f.name}"`;
+  const use = ctx.used.y.get(f.name) || { kpi: null, chart: null };
+  const kind = IS_RATE(f.name) ? "rate" : IS_STOCK(f.name) ? "level" : "flow";
+  const lead = { rate: `${n} is a rate`, level: `${n} is a level (a balance, price or uptime)`, flow: `${n} is a flow (an amount that accumulates)` }[kind];
+  const tail = kind === "rate" ? " Adding percentages up would be meaningless." : "";
+  if (!use.kpi && !use.chart) return `${lead}, so it's only shown in the table. Only the highest-ranked number fields are drawn.`;
+  const latest = "shows the latest value";
+  const kpiClause = (agg) => agg === "last" ? `the KPI ${latest}` : agg === "avg" ? "the KPI shows the average" : agg === "sum" ? "the KPI sums it" : `the KPI uses ${agg}`;
+  const chartClause = (agg) => agg === "last" ? "charts take the latest value per point instead of summing" : agg === "avg" ? "charts average it" : agg === "sum" ? "charts sum it" : `charts use ${agg}`;
+  if (use.kpi && use.chart) {
+    if (kind === "flow" && use.kpi === "sum" && use.chart === "sum") return `${lead}, so the KPI and charts sum it.`;
+    return `${lead}, so ${kpiClause(use.kpi)} and ${chartClause(use.chart)}.${tail}`;
+  }
+  return `${lead}, so ${use.kpi ? kpiClause(use.kpi) : chartClause(use.chart)}.${tail}`;
+}
+function categoryReason(f, ctx) {
+  const n = `"${f.name}"`;
+  const kinds = ctx.used.x.get(f.name) || /* @__PURE__ */ new Set();
+  const coded = CODE_HINT.test(f.name) ? " It looks like a code (status, level, type), so it's never added up." : "";
+  if (!kinds.has("bar")) return `${n} has ${f.distinct} repeating values, so it's a category, but it's only shown in the table.${coded}`;
+  let pie = "a bar and a pie";
+  if (!kinds.has("pie")) {
+    const measure = ctx.used.bars.get(f.name)?.yField;
+    pie = f.distinct > MAX_PIE_SLICES || !measure ? `a bar but no pie (${f.distinct} values is more than ${MAX_PIE_SLICES} slices)` : `a bar but no pie ("${measure}" is not summed, so slices of it would not add up)`;
+  }
+  return `${n} has ${f.distinct} repeating values, so it's a category: rows are grouped by it into ${pie}.${coded}`;
+}
+function fieldReason(f, ctx) {
+  const { orderedAxis, time: time3, label, reverse, used } = ctx;
+  const n = `"${f.name}"`;
+  const kinds = used.x.get(f.name) || /* @__PURE__ */ new Set();
   switch (f.role) {
     case "empty":
       return `${n} has no values in the sample, so it's left out.`;
     case "time":
+      if (!kinds.has("line")) {
+        const latest = reverse && f.name === time3?.name && used.reversedKpi ? ' The rows run newest first, so "Latest" means the newest row.' : "";
+        return `${n} is a timestamp, but no line chart is built for it.${latest}`;
+      }
       return reverse && f.name === time3?.name ? `${n} is a timestamp and the rows run newest first, so lines are flipped to read left to right and "Latest" means the newest row.` : `${n} is a timestamp, so it becomes the x axis of a line chart.`;
     case "label":
-      return f.ordered ? `${n} holds ordered labels (months or clock times), so it's treated as a time axis.` : `${n} is a unique label per row, so it's used as the x axis of a bar chart when nothing better exists.`;
-    case "category": {
-      const pie = f.distinct <= MAX_PIE_SLICES ? "a bar and a pie" : `a bar but no pie (${f.distinct} values is more than ${MAX_PIE_SLICES} slices)`;
-      const coded = CODE_HINT.test(f.name) ? " It looks like a code (status, level, type), so it's never added up." : "";
-      return `${n} has ${f.distinct} repeating values, so it's a category: rows are grouped by it into ${pie}.${coded}`;
-    }
-    case "number": {
-      const kpi = kpiAgg(f.name, orderedAxis);
-      const chart = chartAgg(f.name);
-      if (IS_RATE(f.name)) {
-        return `${n} is a rate, so the KPI shows ${kpi === "last" ? "the latest value" : "the average"} and charts average it. Adding percentages up would be meaningless.`;
+      if (f.ordered) {
+        if (kinds.has("line")) return `${n} holds ordered labels (months or clock times), so it's treated as a time axis.`;
+        return `${n} holds ordered labels (months or clock times), but no line chart is built for it${orderedAxis && f.name === label?.name ? ". KPIs still treat it as an ordered axis" : ""}.`;
       }
-      if (IS_STOCK(f.name)) {
-        return `${n} is a level (a balance, price or uptime), so ${kpi === "last" ? "the KPI shows the latest value" : "the KPI sums it"} and charts take the latest value per point instead of summing.`;
-      }
-      return `${n} is a flow (an amount that accumulates), so the KPI and charts ${chart === "sum" ? "sum it" : `use ${chart}`}.`;
-    }
+      return kinds.has("bar") ? `${n} is a unique label per row, so it's used as the x axis of a bar chart when nothing better exists.` : `${n} is a unique label per row, and it's only shown in the table.`;
+    case "category":
+      return categoryReason(f, ctx);
+    case "number":
+      return numberReason(f, ctx);
     default:
       return IS_IDENTIFIER(f.name) ? `${n} is an identifier, so it's only shown in the table, never charted or summed.` : `${n} is free text, so it's only shown in the table.`;
   }
@@ -37361,10 +37438,14 @@ function explainSection(source, rows) {
   const profiles = profileFields(sample);
   const time3 = profiles.find((f) => f.role === "time");
   const label = profiles.find((f) => f.role === "label" && f.ordered) || profiles.find((f) => f.role === "label");
+  let idCount = 0;
+  const widgets = generateSection(source, sample, { columns: 48, makeId: (prefix = "w") => `${prefix}_${++idCount}` });
   const ctx = {
     orderedAxis: Boolean(time3) || Boolean(label?.ordered),
     time: time3,
-    reverse: Boolean(time3) && isDescending(sample, time3.name)
+    label,
+    reverse: Boolean(time3) && isDescending(sample, time3.name),
+    used: usedFields(widgets)
   };
   return {
     source: name,
@@ -37381,7 +37462,7 @@ var MARK_RATE = "is a rate,";
 var MARK_LEVEL = "is a level (";
 var isObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var asArray = (v) => Array.isArray(v) ? v : [];
-var text = (v, max = 60) => String(v ?? "").slice(0, max);
+var text = (v, max = 60) => safeText(v ?? "").slice(0, max);
 function rowsFor(rowsBySourceId, sourceId) {
   if (!isObject2(rowsBySourceId) || typeof sourceId !== "string" || !Object.hasOwn(rowsBySourceId, sourceId)) return null;
   const rows = rowsBySourceId[sourceId];
@@ -37469,7 +37550,7 @@ function lintDashboard(definition, rowsBySourceId) {
     const config2 = isObject2(widget2.config) ? widget2.config : {};
     const checked = { ...widget2, config: config2 };
     const who = nameOf(checked);
-    if (Number(config2.quietAfter) > 0 && !(typeof config2.quietField === "string" && config2.quietField)) {
+    if (safeNumber(config2.quietAfter) > 0 && !(typeof config2.quietField === "string" && config2.quietField)) {
       out.push({ widgetId: widget2.id, severity: "warn", rule: "quiet-without-field", message: `${who} has quietAfter set but no quietField; name the timestamp column, because public links can't auto-detect it.` });
     }
     for (const other of widgets.slice(0, i)) {

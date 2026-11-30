@@ -58,9 +58,9 @@ export function kpiDelta(values, agg = 'sum') {
   return Number.isFinite(delta) ? delta : null;
 }
 
-/** 'good' | 'bad' | 'flat' for a delta, from which way is better. */
+/** 'good' | 'bad' | 'flat' for a delta, from which way is better. No move, or no finite number, is flat. */
 export function deltaTone(delta, config) {
-  if (delta === null || delta === 0) return 'flat';
+  if (!Number.isFinite(delta) || delta === 0) return 'flat';
   const { higherIs } = normalizeKpiConfig(config);
   const up = delta > 0;
   return (up === (higherIs === 'good')) ? 'good' : 'bad';

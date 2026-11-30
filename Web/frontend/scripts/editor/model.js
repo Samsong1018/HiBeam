@@ -120,7 +120,12 @@ export function duplicateWidget(dash, id, newId) {
 // Drop unknown widget types, clamp numbers, cap strings.
 // ------------------------------------------------------------
 const int = (v, min, max, fallback) => {
-  const n = Math.round(Number(v));
+  let n;
+  try {
+    n = Math.round(Number(v));
+  } catch {
+    n = NaN; // an object like {"toString":{}} can't be read as a number
+  }
   return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
 };
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -160,10 +165,24 @@ export function normalizeChartConfig(config, defaults) {
   return out;
 }
 
+// True when String(v) throws, as it does for {"toString":{}} or a Symbol. Sub-normalizers read config
+// values with Number() and String(), so such a value would crash them.
+function unreadable(v) {
+  try {
+    String(v);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 function normalizeWidget(raw, columns) {
-  const def = WIDGET_TYPES[raw?.type];
+  const def = Object.hasOwn(WIDGET_TYPES, raw?.type) ? WIDGET_TYPES[raw.type] : null;
   if (!def) return null;
   const config = { ...structuredClone(def.defaults), ...(raw.config || {}) };
+  Object.keys(config).forEach((k) => {
+    if (unreadable(config[k])) config[k] = structuredClone(def.defaults[k]);
+  });
   config.bindings = (Array.isArray(config.bindings) ? config.bindings : []).slice(0, def.maxBindings).map((b) => normalizeBinding(b, raw.type));
   if ('title' in config) config.title = str(config.title, MAX_NAME);
   if ('body' in config) config.body = str(config.body, MAX_TEXT);
@@ -178,7 +197,7 @@ function normalizeWidget(raw, columns) {
   if (['line', 'bar', 'pie'].includes(raw.type)) Object.assign(config, normalizeChartConfig(config, def.defaults));
   if ('quietAfter' in def.defaults) Object.assign(config, normalizeQuietConfig(config));
   else { delete config.quietAfter; delete config.quietField; }
-  if ('color' in config && !COLOR_TOKENS.includes(config.color) && !/^#[0-9a-f]{6}$/i.test(config.color)) config.color = 'c1';
+  if ('color' in config && !COLOR_TOKENS.includes(config.color) && !(typeof config.color === 'string' && /^#[0-9a-f]{6}$/i.test(config.color))) config.color = 'c1';
   const w = int(raw.w, 1, columns, def.size.w);
   return {
     id: str(raw.id, 64) || `w_${Math.random().toString(36).slice(2, 10)}`,

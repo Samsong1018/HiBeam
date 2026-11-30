@@ -385,39 +385,95 @@ export function generateDashboard(current, inputs, { mode, makeId }) {
 // ------------------------------------------------------------
 // Reasons
 // ------------------------------------------------------------
-// The same rules generateSection follows, written out per field so an agent
-// (or a person) can see why the draft looks the way it does. Read-only: it
-// never changes what generateSection builds.
+// One reason per field so an agent (or a person) can see why the draft looks
+// the way it does. explainSection builds the section with generateSection and
+// reads the bindings back, so a reason only describes widgets that exist and
+// names the aggregation the bindings really use. It never changes what
+// generateSection builds.
+
+// What the generated widgets really use, read back from the bindings:
+//   y: field -> { kpi: agg of its KPI or null, chart: agg of its line/bar/pie binding or null }
+//   x: field -> Set of 'line' | 'bar' | 'pie' widgets that use it as the x axis
+//   bars: field -> the bar binding grouped by it
+//   reversedKpi: a KPI reads newest first
+// Map, not an object, so a column called "__proto__" is just a key.
+function usedFields(widgets) {
+  const used = { y: new Map(), x: new Map(), bars: new Map(), reversedKpi: false };
+  widgets.forEach((w) => {
+    if (!['kpi', 'line', 'bar', 'pie'].includes(w.type)) return;
+    if (w.type === 'kpi' && w.config.reverseData) used.reversedKpi = true;
+    (w.config.bindings || []).forEach((b) => {
+      if (b.yField) {
+        const entry = used.y.get(b.yField) || { kpi: null, chart: null };
+        if (w.type === 'kpi') entry.kpi = entry.kpi || b.agg;
+        else entry.chart = entry.chart || b.agg;
+        used.y.set(b.yField, entry);
+      }
+      if (b.xField) {
+        used.x.set(b.xField, new Set([...(used.x.get(b.xField) || []), w.type]));
+        if (w.type === 'bar' && !used.bars.has(b.xField)) used.bars.set(b.xField, b);
+      }
+    });
+  });
+  return used;
+}
+
+function numberReason(f, ctx) {
+  const n = `"${f.name}"`;
+  const use = ctx.used.y.get(f.name) || { kpi: null, chart: null };
+  const kind = IS_RATE(f.name) ? 'rate' : IS_STOCK(f.name) ? 'level' : 'flow';
+  const lead = { rate: `${n} is a rate`, level: `${n} is a level (a balance, price or uptime)`, flow: `${n} is a flow (an amount that accumulates)` }[kind];
+  const tail = kind === 'rate' ? ' Adding percentages up would be meaningless.' : '';
+  if (!use.kpi && !use.chart) return `${lead}, so it's only shown in the table. Only the highest-ranked number fields are drawn.`;
+  const latest = 'shows the latest value';
+  const kpiClause = (agg) => (agg === 'last' ? `the KPI ${latest}` : agg === 'avg' ? 'the KPI shows the average' : agg === 'sum' ? 'the KPI sums it' : `the KPI uses ${agg}`);
+  const chartClause = (agg) => (agg === 'last' ? 'charts take the latest value per point instead of summing' : agg === 'avg' ? 'charts average it' : agg === 'sum' ? 'charts sum it' : `charts use ${agg}`);
+  if (use.kpi && use.chart) {
+    if (kind === 'flow' && use.kpi === 'sum' && use.chart === 'sum') return `${lead}, so the KPI and charts sum it.`;
+    return `${lead}, so ${kpiClause(use.kpi)} and ${chartClause(use.chart)}.${tail}`;
+  }
+  return `${lead}, so ${use.kpi ? kpiClause(use.kpi) : chartClause(use.chart)}.${tail}`;
+}
+
+function categoryReason(f, ctx) {
+  const n = `"${f.name}"`;
+  const kinds = ctx.used.x.get(f.name) || new Set();
+  const coded = CODE_HINT.test(f.name) ? ' It looks like a code (status, level, type), so it\'s never added up.' : '';
+  if (!kinds.has('bar')) return `${n} has ${f.distinct} repeating values, so it's a category, but it's only shown in the table.${coded}`;
+  let pie = 'a bar and a pie';
+  if (!kinds.has('pie')) {
+    const measure = ctx.used.bars.get(f.name)?.yField;
+    pie = f.distinct > MAX_PIE_SLICES || !measure
+      ? `a bar but no pie (${f.distinct} values is more than ${MAX_PIE_SLICES} slices)`
+      : `a bar but no pie ("${measure}" is not summed, so slices of it would not add up)`;
+  }
+  return `${n} has ${f.distinct} repeating values, so it's a category: rows are grouped by it into ${pie}.${coded}`;
+}
 
 function fieldReason(f, ctx) {
-  const { orderedAxis, time, reverse } = ctx;
+  const { orderedAxis, time, label, reverse, used } = ctx;
   const n = `"${f.name}"`;
+  const kinds = used.x.get(f.name) || new Set();
   switch (f.role) {
     case 'empty': return `${n} has no values in the sample, so it's left out.`;
     case 'time':
+      if (!kinds.has('line')) {
+        const latest = reverse && f.name === time?.name && used.reversedKpi ? ' The rows run newest first, so "Latest" means the newest row.' : '';
+        return `${n} is a timestamp, but no line chart is built for it.${latest}`;
+      }
       return reverse && f.name === time?.name
         ? `${n} is a timestamp and the rows run newest first, so lines are flipped to read left to right and "Latest" means the newest row.`
         : `${n} is a timestamp, so it becomes the x axis of a line chart.`;
     case 'label':
-      return f.ordered
-        ? `${n} holds ordered labels (months or clock times), so it's treated as a time axis.`
-        : `${n} is a unique label per row, so it's used as the x axis of a bar chart when nothing better exists.`;
-    case 'category': {
-      const pie = f.distinct <= MAX_PIE_SLICES ? 'a bar and a pie' : `a bar but no pie (${f.distinct} values is more than ${MAX_PIE_SLICES} slices)`;
-      const coded = CODE_HINT.test(f.name) ? ' It looks like a code (status, level, type), so it\'s never added up.' : '';
-      return `${n} has ${f.distinct} repeating values, so it's a category: rows are grouped by it into ${pie}.${coded}`;
-    }
-    case 'number': {
-      const kpi = kpiAgg(f.name, orderedAxis);
-      const chart = chartAgg(f.name);
-      if (IS_RATE(f.name)) {
-        return `${n} is a rate, so the KPI shows ${kpi === 'last' ? 'the latest value' : 'the average'} and charts average it. Adding percentages up would be meaningless.`;
+      if (f.ordered) {
+        if (kinds.has('line')) return `${n} holds ordered labels (months or clock times), so it's treated as a time axis.`;
+        return `${n} holds ordered labels (months or clock times), but no line chart is built for it${orderedAxis && f.name === label?.name ? '. KPIs still treat it as an ordered axis' : ''}.`;
       }
-      if (IS_STOCK(f.name)) {
-        return `${n} is a level (a balance, price or uptime), so ${kpi === 'last' ? 'the KPI shows the latest value' : 'the KPI sums it'} and charts take the latest value per point instead of summing.`;
-      }
-      return `${n} is a flow (an amount that accumulates), so the KPI and charts ${chart === 'sum' ? 'sum it' : `use ${chart}`}.`;
-    }
+      return kinds.has('bar')
+        ? `${n} is a unique label per row, so it's used as the x axis of a bar chart when nothing better exists.`
+        : `${n} is a unique label per row, and it's only shown in the table.`;
+    case 'category': return categoryReason(f, ctx);
+    case 'number': return numberReason(f, ctx);
     default:
       return IS_IDENTIFIER(f.name)
         ? `${n} is an identifier, so it's only shown in the table, never charted or summed.`
@@ -439,10 +495,14 @@ export function explainSection(source, rows) {
   const profiles = profileFields(sample);
   const time = profiles.find((f) => f.role === 'time');
   const label = profiles.find((f) => f.role === 'label' && f.ordered) || profiles.find((f) => f.role === 'label');
+  let idCount = 0;
+  const widgets = generateSection(source, sample, { columns: 48, makeId: (prefix = 'w') => `${prefix}_${++idCount}` });
   const ctx = {
     orderedAxis: Boolean(time) || Boolean(label?.ordered),
     time,
+    label,
     reverse: Boolean(time) && isDescending(sample, time.name),
+    used: usedFields(widgets),
   };
   return {
     source: name,

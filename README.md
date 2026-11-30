@@ -21,7 +21,7 @@ Then try: **New dashboard**, then **Generate a draft**. It reads the rows of the
 ### How we used Kiro
 
 - **MCP server, 19 tools.** Kiro connects sources, reads real rows, builds the board, calls `screenshot_dashboard` to look at it, then `lint_dashboard` to check it against the correct-numbers rules, and fixes what reads badly. [MCP and the loop](docs/KIRO.md#kiro-cli-and-ide)
-- **7 specs with property tests.** Correctness properties become `fast-check` tests, 112 property checks in all. [Specs](docs/KIRO.md#specs)
+- **13 specs with property tests.** Correctness properties become `fast-check` tests, 248 property checks in all. Six of the specs are retroactive: written after the fact for features first built with Claude Code. [Specs](docs/KIRO.md#specs)
 - **8 hooks, most tied to an incident.** In the headless v3 CLI, the same `guard-tool-use` hook blocked a risky command, and [the captured run](docs/evidence/guard-hook-headless.txt) is in the repo. [The ledger](docs/KIRO.md#bug--guardrail-ledger)
 - **4 custom agents and a skill** for security review, frontend review, property tests and the submission audit. They are kiro-cli agent profiles with their own permissions. [Ledger rows 3, 9 and 14](docs/KIRO.md#bug--guardrail-ledger)
 - **The HiBeam power**, the MCP server packaged to install in any workspace. [Powers](docs/KIRO.md#powers)
@@ -191,6 +191,12 @@ Kiro built the core (auth, the generator, push sources, both app boards). Claude
 | [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties across `tests/app2-import-p1-determinism` (properties 1 and 3), `p2-overspend` (2) and `p4-apply` (4 and 5), plus a live run against HiBeam that ended in a PDF export |
 | [`branded-public-view`](.kiro/specs/branded-public-view/) | A public board can hide HiBeam's chrome and use its own title and logo. APP1 switches it on as "crypt-01 status". Demo accounts can't turn it on or change it | Built by Kiro from the spec. 3 properties in `tests/branded-public-view-p*.test.mjs`, plus `tests/demo-branding.test.mjs` |
 | [`app2-report-command`](.kiro/specs/app2-report-command/) | `npm run app2:report -- <workbook.xlsx>`: runs the monthly import, renders the board headlessly and writes `<Month>-<Year>.pdf` | Built by Kiro from the spec. Properties in `tests/app2-report-p*.test.mjs` (month from the workbook, default year), plus `tests/app2-report.test.mjs` on the sample workbook |
+| [`kpi-alerts-and-status-colours`](.kiro/specs/kpi-alerts-and-status-colours/) | **Retroactive.** KPI thresholds, change since the previous row, status colours from words and HTTP codes, and tables that show whole rows only | 10 properties in `tests/kpi-alerts-and-status-colours-p*.test.mjs`. 2 bugs found, both fixed |
+| [`widget-health-states`](.kiro/specs/widget-health-states/) | **Retroactive.** "Gone quiet", unreachable and missing-column states on a widget, and timestamp reading | 7 properties in `tests/widget-health-states-p*.test.mjs`. 1 bug found (impossible dates), fixed |
+| [`chart-options`](.kiro/specs/chart-options/) | **Retroactive.** Axis units, bar sort and top N, pie "Other", time grouping, gauge and uptime strip, combo charts | 9 properties in `tests/chart-options-p*.test.mjs`. 4 bugs found, all fixed |
+| [`layout-templates`](.kiro/specs/layout-templates/) | **Retroactive.** Export a layout as `.template.json` and import it onto your own sources | 8 properties in `tests/layout-templates-p*.test.mjs`. 8 bugs found, all fixed |
+| [`generate-dashboard-tool`](.kiro/specs/generate-dashboard-tool/) | **Retroactive.** The `generate_dashboard` MCP tool and the reason it gives for each widget | 6 properties in `tests/generate-dashboard-tool-p*.test.mjs`. 1 bug found, fixed |
+| [`theme-contrast`](.kiro/specs/theme-contrast/) | **Retroactive.** Text, focus ring and chart colours meet contrast limits in light, dark and Kiroween | 5 properties in `tests/theme-contrast-p*.test.mjs`. 2 light-theme colours fixed |
 
 Property-based testing paid off on the auth spec: one property found an input that crashed the error handler, which the unit tests had missed.
 
@@ -387,7 +393,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database. They use in-memory fakes. `npm test` runs 681 tests. 112 `fc.assert` property checks sit in 61 of the 106 test files. 15 test files read APP1 code or its template, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database. They use in-memory fakes. `npm test` runs 892 tests. 249 `fc.assert` property checks sit in 106 of the 153 test files. 15 test files read APP1 code or its template, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 

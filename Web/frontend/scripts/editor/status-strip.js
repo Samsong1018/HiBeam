@@ -13,6 +13,7 @@
 
 import { parseTime } from './data.js';
 import { toneOf } from './semantic.js';
+import { safeNumber, safeText } from './safe.js';
 
 export const SLOT_OPTIONS = [15, 30, 60, 90];
 export const DEFAULT_SLOTS = 30;
@@ -21,7 +22,7 @@ const BLANK_NAME = '(blank)';
 
 /** Clean strip settings from an untrusted config. */
 export function normalizeStatusConfig(config) {
-  const slots = Number(config?.slots);
+  const slots = safeNumber(config?.slots);
   return {
     slots: SLOT_OPTIONS.includes(slots) ? slots : DEFAULT_SLOTS,
     timeField: typeof config?.timeField === 'string' ? config.timeField.slice(0, 120) : '',
@@ -29,7 +30,7 @@ export function normalizeStatusConfig(config) {
   };
 }
 
-const isBlank = (v) => v === null || v === undefined || String(v).trim() === '';
+const isBlank = (v) => v === null || v === undefined || safeText(v).trim() === ''; // an unreadable value counts as blank
 
 // Rows in time order when the time column parses; rows whose time doesn't
 // parse can't be placed, so they're left out. No parseable time at all
@@ -80,7 +81,9 @@ export function statusStrips(rows, { xField, yField, timeField = '', slots = DEF
 export function uptimeText(uptime) {
   if (uptime === null || uptime === undefined || !Number.isFinite(uptime)) return '—';
   if (uptime >= 1) return '100%';
-  const pct = uptime * 100;
+  // ok / filled is a float: 57 / 100 * 100 is 56.99999999999999. The epsilon is far smaller than the
+  // gap between two real percents for any realistic count, so it only repairs that rounding error.
+  const pct = uptime * 100 + 1e-9;
   if (pct >= 99) return `${Math.min(Math.floor(pct * 10) / 10, 99.9)}%`;
   return `${Math.floor(pct)}%`;
 }

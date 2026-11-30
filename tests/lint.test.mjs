@@ -146,3 +146,13 @@ test('lint does not change its inputs', () => {
   lintDashboard(def, { s: monthly });
   assert.equal(JSON.stringify([def, monthly]), before);
 });
+
+// String() or Number() throws on each of these. {"valueOf":{}} alone does not (toString still works), so it is added to the no-throw checks only.
+const HOSTILE = [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }];
+
+test('lintDashboard does not throw on a title, quietAfter or field name that cannot be read', () => {
+  [...HOSTILE, { valueOf: {} }].forEach((bad) => {
+    const def = board(widget('kpi', { title: bad, quietAfter: bad, quietField: bad, bindings: [{ ...bind('revenue', 'sum'), yField: bad, xField: bad }] }));
+    assert.doesNotThrow(() => lintDashboard(def, { s: monthly }));
+  });
+});

@@ -75,7 +75,7 @@ function slotRow(slot, suggested, index) {
 function showDetails(dash, slots) {
   const mapping = suggestMapping(slots, sources);
   els.name.value = dash.name;
-  clear(els.slots).append(...slots.map((slot, i) => slotRow(slot, mapping[slot.key], i)));
+  clear(els.slots).append(...slots.map((slot, i) => slotRow(slot, Object.hasOwn(mapping, slot.key) ? mapping[slot.key] : '', i)));
   const counts = `${dash.widgets.length} widget${dash.widgets.length === 1 ? '' : 's'}`;
   let hint;
   if (!slots.length) hint = `${counts}. It doesn't need any sources.`;

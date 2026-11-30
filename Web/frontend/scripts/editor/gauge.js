@@ -13,6 +13,7 @@
 
 import { toNumber } from './data.js';
 import { kpiStatus, normalizeKpiConfig } from './kpi.js';
+import { safeNumber } from './safe.js';
 
 export const GAUGE_DEFAULT_MIN = 0;
 export const GAUGE_DEFAULT_MAX = 100;
@@ -33,6 +34,9 @@ export function gaugeFraction(value, min, max) {
   const lo = finite(min);
   const hi = finite(max);
   if (n === null || lo === null || hi === null || !(hi > lo)) return null;
+  // clamp before dividing: with a tiny range the division would overflow
+  if (n <= lo) return 0;
+  if (n >= hi) return 1;
   const f = (n - lo) / (hi - lo);
   if (!Number.isFinite(f)) return null;
   return Math.min(Math.max(f, 0), 1);
@@ -45,7 +49,7 @@ export function normalizeGaugeConfig(config) {
   if (min === null) min = GAUGE_DEFAULT_MIN;
   if (max === null) max = GAUGE_DEFAULT_MAX;
   if (!(max > min)) { min = GAUGE_DEFAULT_MIN; max = GAUGE_DEFAULT_MAX; }
-  const decimals = Number(config?.decimals);
+  const decimals = safeNumber(config?.decimals);
   const { warnAt, alertAt, higherIs } = normalizeKpiConfig(config);
   return {
     min,

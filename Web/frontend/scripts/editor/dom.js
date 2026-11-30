@@ -4,6 +4,8 @@
 // never innerHTML, so dashboard titles and source names can't inject markup.
 // ============================================================
 
+import { safeText } from './safe.js';
+
 // h('button', { class: 'btn', onclick: fn }, 'Label')
 // - props set as attributes, except event handlers (on*), `dataset`,
 //   and DOM properties with non-string values (checked, disabled, value)
@@ -19,12 +21,12 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'value') deferredValue = value;
     else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
     else if (typeof value !== 'string' && key in el) el[key] = value;
-    else el.setAttribute(key, value === true ? '' : String(value));
+    else el.setAttribute(key, value === true ? '' : safeText(value));
   });
 
   children.flat(Infinity).forEach((child) => {
     if (child === null || child === undefined || child === false) return;
-    el.append(child instanceof Node ? child : String(child));
+    el.append(child instanceof Node ? child : safeText(child));
   });
 
   if (deferredValue !== undefined) el.value = deferredValue;

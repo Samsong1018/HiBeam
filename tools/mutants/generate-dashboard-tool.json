@@ -1,0 +1,15 @@
+[
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "return IS_STOCK(name) ? 'last' : 'sum';", "replace": "return 'sum';", "note": "chart sums levels (balances) instead of taking the latest value" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "if (IS_RATE(name)) return 'avg';", "replace": "if (IS_RATE(name)) return 'sum';", "note": "chart sums rates instead of averaging them" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "return IS_RATE(name) ? 'avg' : 'sum';", "replace": "return 'sum';", "note": "KPI sums a rate when there is no ordered axis" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "|| /_id$/i.test(name)", "replace": "", "note": "user_id is no longer recognised as an identifier" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "reasons: profiles.map((f) => ({ field: f.name, role: f.role, reason: fieldReason(f, ctx) })),", "replace": "reasons: profiles.filter((f) => f.role !== 'empty').map((f) => ({ field: f.name, role: f.role, reason: fieldReason(f, ctx) })),", "note": "fields with no values get no explanation" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "    rows: sample.length,\n    reasons", "replace": "    rows: Array.isArray(rows) ? rows.length : 0,\n    reasons", "note": "explained row count ignores the 100-row sample and non-object rows" },
+  { "file": "Web/frontend/scripts/editor/generator.js", "find": "const IS_STOCK = (name) => /(balance|worth|price|uptime|inventory|stock|temp)/i.test(name);", "replace": "const IS_STOCK = (name) => /(balance|worth|price|uptime|inventory|stock)/i.test(name);", "note": "temp fields are no longer levels" },
+  { "file": "mcp/hibeam-server.mjs", "find": "if (!create) return JsonResult(", "replace": "if (create === false) return JsonResult(", "note": "omitting create saves a board (preview must be the default)" },
+  { "file": "mcp/hibeam-server.mjs", "find": "const tmpSaved = await ApiPost('/api/dashboards', tmpDraft);", "replace": "await ApiPost('/api/dashboards', tmpDraft);\n            const tmpSaved = await ApiPost('/api/dashboards', tmpDraft);", "note": "create saves the board twice" },
+  { "file": "mcp/hibeam-server.mjs", "find": "if (tmpMissing.length) throw", "replace": "if (false) throw", "note": "unknown source ids are no longer reported up front" },
+  { "file": "mcp/hibeam-server.mjs", "find": "grid: { columns: columns || 48, showGrid: true }", "replace": "grid: { columns: 48, showGrid: true }", "note": "columns argument ignored" },
+  { "file": "mcp/hibeam-server.mjs", "find": "const tmpWhy = tmpInputs.map(({ source, rows }) => explainSection(source, rows));", "replace": "const tmpWhy = tmpInputs.slice(0, 1).map(({ source, rows }) => explainSection(source, rows));", "note": "only the first source is explained" },
+  { "file": "mcp/hibeam-server.mjs", "find": "if (!create) return JsonResult({ definition: tmpDraft, reasons: tmpWhy });", "replace": "if (!create) return JsonResult({ definition: tmpDraft, reasons: tmpWhy, sample: tmpInputs });", "note": "preview echoes the source rows back" }
+]

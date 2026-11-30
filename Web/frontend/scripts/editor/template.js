@@ -11,18 +11,21 @@
 // widgets come in empty and get bound in the editor.
 // ============================================================
 
+import { safeNumber, safeText } from './safe.js';
+
 export const MAX_TEMPLATE_BYTES = 1024 * 1024;
+const HOSTILE_KEYS = new Set(['__proto__', 'constructor', 'toString', 'valueOf']);
 const PLACEHOLDER = /^\{\{\s*([A-Za-z0-9_.-]{1,40})\s*\}\}$/;
 
 /** "Nginx access log" → "nginx-access-log" */
 export function slugify(name) {
-  const slug = String(name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  const slug = safeText(name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
   return slug || 'source';
 }
 
 /** "{{metrics}}" → "metrics", anything else → null */
 export function placeholderName(sourceId) {
-  const match = PLACEHOLDER.exec(String(sourceId ?? ''));
+  const match = PLACEHOLDER.exec(safeText(sourceId ?? ''));
   return match ? match[1] : null;
 }
 
@@ -34,7 +37,7 @@ function fieldsUsed(widget, binding) {
   return [binding.xField, binding.agg === 'count' ? '' : binding.yField,
     ...(widget.type === 'table' && Array.isArray(c.columns) ? c.columns : []),
     widget.type === 'status' ? c.timeField : '',
-    Number(c.quietAfter) > 0 ? c.quietField : '']
+    safeNumber(c.quietAfter) > 0 ? c.quietField : '']
     .filter((f) => typeof f === 'string' && f);
 }
 
@@ -67,12 +70,13 @@ export function fillTemplate(def, mapping = {}, knownIds = []) {
   const known = new Set(knownIds);
   const pick = (id) => {
     if (typeof id !== 'string' || !id || known.has(id)) return id;
-    return typeof mapping[id] === 'string' ? mapping[id] : '';
+    return Object.hasOwn(mapping ?? {}, id) && typeof mapping[id] === 'string' ? mapping[id] : '';
   };
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   return {
     ...def,
     widgets: (Array.isArray(def?.widgets) ? def.widgets : []).map((w) => (Array.isArray(w?.config?.bindings)
-      ? { ...w, config: { ...w.config, bindings: w.config.bindings.map((b) => ({ ...b, sourceId: pick(b.sourceId) })) } }
+      ? { ...w, config: { ...w.config, bindings: w.config.bindings.map((b) => (isObject(b) ? { ...b, sourceId: pick(b.sourceId) } : b)) } }
       : w)),
   };
 }
@@ -83,16 +87,18 @@ export function fillTemplate(def, mapping = {}, knownIds = []) {
  */
 export function suggestMapping(slots, sources) {
   const used = new Set();
-  const mapping = {};
-  slots.forEach((slot) => {
+  const entries = [];
+  (Array.isArray(slots) ? slots : []).forEach((slot) => {
+    if (typeof slot?.key !== 'string') return;
     const want = slugify(slot.label);
-    const match = sources.find((s) => !used.has(s.id) && slugify(s.name) === want);
+    const match = (Array.isArray(sources) ? sources : []).find((s) => typeof s?.id === 'string' && !used.has(s.id) && slugify(s.name) === want);
     if (match) {
-      mapping[slot.key] = match.id;
+      entries.push([slot.key, match.id]);
       used.add(match.id);
     }
   });
-  return mapping;
+  // fromEntries keeps a key like "__proto__" as an ordinary own key
+  return Object.fromEntries(entries);
 }
 
 /**
@@ -102,17 +108,24 @@ export function suggestMapping(slots, sources) {
  */
 export function toTemplate(def, nameOf = () => null) {
   const slugById = new Map();
-  const taken = new Map(); // slug -> count
+  const used = new Set(); // every slug handed out or already present as a placeholder
   const sources = {};
+  bindingsOf(def).forEach(({ binding }) => {
+    const existing = placeholderName(binding?.sourceId);
+    if (existing) used.add(existing);
+  });
   bindingsOf(def).forEach(({ binding }) => {
     const id = binding?.sourceId;
     if (typeof id !== 'string' || !id || slugById.has(id)) return;
     if (placeholderName(id)) { slugById.set(id, placeholderName(id)); return; }
     const name = nameOf(id);
     const base = slugify(name || `source-${slugById.size + 1}`);
-    const n = (taken.get(base) || 0) + 1;
-    taken.set(base, n);
-    const slug = n === 1 ? base : `${base}-${n}`;
+    let slug = base;
+    for (let n = 2; used.has(slug); n += 1) {
+      const suffix = `-${n}`;
+      slug = `${base.slice(0, 40 - suffix.length).replace(/-+$/, '')}${suffix}`;
+    }
+    used.add(slug);
     slugById.set(id, slug);
     sources[slug] = name || null;
   });
@@ -128,7 +141,9 @@ export function parseTemplate(text) {
   if (text.length > MAX_TEMPLATE_BYTES) throw new TemplateError('That file is over 1 MB, which is too big for a board layout.');
   let raw;
   try {
-    raw = JSON.parse(text);
+    // a file has no use for these keys. The first two reach an object's prototype. The last two,
+    // given a non-function value, make String(x) and Number(x) throw inside normalizeDashboard.
+    raw = JSON.parse(text, (key, value) => (HOSTILE_KEYS.has(key) ? undefined : value));
   } catch (err) {
     throw new TemplateError('That file isn\'t valid JSON.');
   }
@@ -137,5 +152,10 @@ export function parseTemplate(text) {
   if (!def || typeof def !== 'object' || Array.isArray(def) || !Array.isArray(def.widgets)) {
     throw new TemplateError('That JSON isn\'t a HiBeam board. A board has a "widgets" list.');
   }
+  // normalizeDashboard looks a type up with WIDGET_TYPES[type], which finds inherited names such as
+  // "constructor" and then throws. An empty type is an unknown widget, which it drops and the page reports.
+  def.widgets.forEach((w) => {
+    if (w && typeof w === 'object' && typeof w.type === 'string' && w.type in Object.prototype) w.type = '';
+  });
   return def;
 }

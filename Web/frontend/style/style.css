@@ -30,7 +30,7 @@ input, select, textarea { font: inherit; color: inherit; }
   --color-text: hsl(265 18% 12%);
   --color-text-muted: hsl(265 8% 40%);
   --color-border: hsl(40 12% 82%);
-  --color-accent: hsl(24 92% 50%);        /* pumpkin, for fills */
+  --color-accent: hsl(24 92% 47%);        /* pumpkin, for fills and the focus ring (3:1 on the page) */
   --color-accent-text: hsl(20 85% 36%);   /* readable pumpkin, for text on bg */
   --color-on-accent: hsl(265 25% 8%);
   --color-ok: hsl(145 45% 30%);
@@ -42,7 +42,7 @@ input, select, textarea { font: inherit; color: inherit; }
   --chart-c1: hsl(24 92% 50%);
   --chart-c2: hsl(268 52% 52%);
   --chart-c3: hsl(174 58% 34%);
-  --chart-c4: hsl(42 88% 46%);
+  --chart-c4: hsl(42 88% 39%);
   --chart-c5: hsl(345 66% 52%);
   --chart-c6: hsl(215 22% 46%);
 

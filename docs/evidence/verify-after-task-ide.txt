@@ -1,0 +1,21 @@
+verify-after-task in the Kiro IDE, on a retroactive spec (2026-11-30)
+
+Setup: an unticked task was added to .kiro/specs/kpi-alerts-and-status-colours/tasks.md:
+  "99. Re-verify the retroactive spec in the IDE: run every property test for this spec
+   (tests/kpi-alerts-and-status-colours-p*.test.mjs) and the pinning unit tests in
+   tests/semantic.test.mjs and tests/kpi.test.mjs, confirm each property still maps to a
+   requirement in requirements.md, and append a dated "IDE re-verification" line to
+   results.md with the pass counts. Do not change source code unless a test fails."
+It was started with "Start task" from the spec's task list (the task ID is the full title string).
+
+Kiro's report for the task:
+  All requirement numbers match design.md and exist in requirements.md (1.1-1.10, 2.1-2.7,
+  3.1-3.11, 4.1-4.9). Task 99 is done and marked completed. All 10 property test files for
+  this spec pass (35 tests). The pinning tests also pass: semantic.test.mjs 9/9 and
+  kpi.test.mjs 10/10. Every property file has its Feature and Validates header, and each
+  requirement it cites exists in requirements.md and matches design.md. No source code
+  changed. A subagent appended the dated "IDE re-verification (2026-11-30)" line to results.md.
+
+PostTaskExec hook (verify-after-task) output after the task was marked complete:
+  npm run check: 229 files OK
+  npm test: 892 of 892 pass

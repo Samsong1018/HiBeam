@@ -109,3 +109,117 @@ test('parseTemplate: bare definitions, API envelopes, and friendly errors', () =
   bad.forEach((text) => assert.throws(() => parseTemplate(text), TemplateError, JSON.stringify(text)));
   assert.throws(() => parseTemplate(`{"widgets":[],"pad":"${'x'.repeat(1024 * 1024)}"}`), /over 1 MB/);
 });
+
+// ---- layout-templates spec: counterexamples found by the property tests, and Requirements 8 and 9 ----
+import { readdirSync, statSync } from 'node:fs';
+import { WIDGET_TYPES } from '../Web/frontend/scripts/editor/widget-types.js';
+
+const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+const oneKpi = (id) => ({ id: `w-${id}`, type: 'kpi', config: { bindings: [{ sourceId: id, xField: '', yField: 'v', agg: 'sum' }] } });
+const placeholdersOf = (def) => def.widgets.map((w) => w.config.bindings[0].sourceId);
+
+test('slugify never ends in a hyphen after the 40-character cut (layout-templates P2)', () => {
+  assert.equal(slugify(`${'a'.repeat(39)}-b`), 'a'.repeat(39));
+  assert.equal(slugify('x'.repeat(40)), 'x'.repeat(40));
+});
+
+test('toTemplate: a 40-character name plus a suffix stays a valid placeholder (layout-templates P2)', () => {
+  const def = { widgets: [oneKpi('src_A1'), oneKpi('src_B2')] };
+  const { definition } = toTemplate(def, () => 'x'.repeat(40));
+  const [first, second] = placeholdersOf(definition);
+  assert.equal(first, `{{${'x'.repeat(40)}}}`);
+  assert.equal(second, `{{${'x'.repeat(38)}-2}}`);
+  assert.equal(placeholderName(second), `${'x'.repeat(38)}-2`);
+});
+
+test('toTemplate: a suffix never lands on another source\'s own name (layout-templates P2)', () => {
+  const names = { src_A1: 'Metrics', src_B2: 'Metrics', src_C3: 'Metrics 2', src_D4: null, src_E5: 'source 2' };
+  const def = { widgets: Object.keys(names).map(oneKpi) };
+  const { definition } = toTemplate(def, (id) => names[id]);
+  const got = placeholdersOf(definition);
+  assert.equal(new Set(got).size, 5, got.join(' '));
+  assert.deepEqual(got.slice(0, 2), ['{{metrics}}', '{{metrics-2}}']);
+});
+
+test('toTemplate: an existing placeholder keeps its name and a named source does not take it (layout-templates P2)', () => {
+  const def = { widgets: [oneKpi('{{metrics}}'), oneKpi('src_A1')] };
+  const got = placeholdersOf(toTemplate(def, () => 'Metrics').definition);
+  assert.equal(got[0], '{{metrics}}');
+  assert.notEqual(got[1], '{{metrics}}');
+});
+
+test('fillTemplate leaves null, number and string bindings as they were (layout-templates P5)', () => {
+  const def = { widgets: [{ id: 'a', type: 'kpi', config: { bindings: [null, 0, 'x', { sourceId: '{{a}}' }] } }] };
+  const out = fillTemplate(def, { '{{a}}': 'src_1' });
+  assert.deepEqual(out.widgets[0].config.bindings, [null, 0, 'x', { sourceId: 'src_1' }]);
+});
+
+test('suggestMapping matches a slot called __proto__ and skips junk entries (layout-templates P6)', () => {
+  const mapping = suggestMapping([{ key: '__proto__', label: '__proto__' }, null], [null, { id: 's1', name: 'Proto' }]);
+  assert.equal(Object.hasOwn(mapping, '__proto__'), true);
+  assert.equal(Object.getOwnPropertyDescriptor(mapping, '__proto__').value, 's1');
+});
+
+test('parseTemplate drops keys that reach the prototype and widget types that name inherited properties (layout-templates P8)', () => {
+  const def = parseTemplate('{"widgets":[{"type":"constructor","x":{"toString":{}},"__proto__":{"polluted":1}},{"type":"kpi","x":{"toString":{}}}]}');
+  const dash = normalizeDashboard(def);
+  assert.deepEqual(dash.widgets.map((w) => w.type), ['kpi']);
+  assert.equal({}.polluted, undefined);
+  assert.equal(Object.hasOwn(def.widgets[0], '__proto__'), false);
+});
+
+test('both APP templates import: every widget survives and every slot is a placeholder (Requirement 8)', () => {
+  [APP1, APP2].forEach((tpl) => {
+    const parsed = parseTemplate(JSON.stringify(tpl));
+    const dash = normalizeDashboard(parsed);
+    assert.equal(dash.widgets.length, tpl.widgets.length);
+    dash.widgets.forEach((w) => assert.ok(Object.hasOwn(WIDGET_TYPES, w.type)));
+    const slots = templateSlots(dash, []);
+    assert.ok(slots.length > 0 && slots.every((s) => s.placeholder));
+    assert.deepEqual(templateSlots(toTemplate(dash, () => null).definition, []).map((s) => s.label), slots.map((s) => s.label));
+    // importing with nothing mapped is allowed and leaves every binding empty
+    const empty = fillTemplate(dash, {}, []);
+    assert.ok(sourceIdsOf(empty).every((id) => id === ''));
+  });
+});
+
+test('no script under Web/ names either app (Requirement 8.5; two HTML pages mention them in help text)', () => {
+  const walk = (dir) => readdirSync(dir).flatMap((f) => {
+    const p = `${dir}/${f}`;
+    return statSync(p).isDirectory() ? walk(p) : /\.m?js$/.test(f) ? [p] : [];
+  });
+  const root = new URL('../Web', import.meta.url).pathname;
+  walk(root).filter((p) => !p.includes('/node_modules/')).forEach((p) => {
+    assert.ok(!/APP1|APP2|Homelab Ops|Monthly Money Report/.test(readFileSync(p, 'utf8')), p);
+  });
+});
+
+test('the import and export pages follow Requirement 9 (read from the source text)', () => {
+  const imp = read('Web/frontend/scripts/home/import.js');
+  assert.ok(imp.indexOf('file.size > MAX_TEMPLATE_BYTES') > -1 && imp.indexOf('file.size > MAX_TEMPLATE_BYTES') < imp.indexOf('file.text()'), '9.1');
+  assert.match(imp, /aren't widgets HiBeam knows/, '9.2');
+  assert.match(imp, /status === 401\) \{ window\.location\.assign\('\/login'\)/, '9.3');
+  assert.match(imp, /Leave empty for now/, '9.4');
+  assert.match(imp, /\.trim\(\)\.slice\(0, 80\) \|\| pending\.dash\.name/, '9.5 name');
+  assert.match(imp, /normalizeDashboard\(\{ \.\.\.fillTemplate\(/, '9.5 normalize before POST');
+  assert.ok(!/innerHTML|insertAdjacentHTML/.test(imp), '9.6');
+  assert.match(imp, /Object\.hasOwn\(mapping, slot\.key\)/, 'suggested mapping read by own key');
+  const exp = read('Web/frontend/scripts/view/export.js');
+  const layout = exp.slice(exp.indexOf('function DownloadLayout'), exp.indexOf('let _closeMenu'));
+  assert.match(layout, /\.template\.json/, '9.7');
+  assert.ok(!/fetch\(|XMLHttpRequest|api\./.test(layout), '9.8');
+  assert.match(read('Web/frontend/scripts/view/main.js'), /toTemplate\(dash, \(sourceId\) => registry\.byId\(sourceId\)\?\.name \|\| null\)\.definition/, '9.7');
+});
+
+// String() or Number() throws on each of these. {"valueOf":{}} alone does not (toString still works), so it is added to the no-throw checks only.
+const HOSTILE = [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }];
+
+test('slugify, placeholderName and templateSlots do not throw on values that cannot be read', () => {
+  assert.doesNotThrow(() => { slugify({ valueOf: {} }); placeholderName({ valueOf: {} }); });
+  HOSTILE.forEach((bad) => {
+    assert.equal(slugify(bad), 'source');
+    assert.equal(placeholderName(bad), null);
+    const def = { widgets: [{ id: 'a', type: 'kpi', config: { quietAfter: bad, quietField: bad, bindings: [{ sourceId: bad, yField: bad, xField: bad }] } }] };
+    assert.doesNotThrow(() => templateSlots(def));
+  });
+});

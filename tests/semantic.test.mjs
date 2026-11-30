@@ -64,3 +64,18 @@ test('property: axisTones returns null or one tone per label', () => {
     return tones === null || tones.length === labels.length;
   }));
 });
+
+// Found by tests/kpi-alerts-and-status-colours-p7-unknown.test.mjs: String() throws on {"toString":{}}.
+test('toneOf gives null, and never throws, for an object that cannot be turned into text', () => {
+  assert.equal(toneOf(JSON.parse('{"toString":{}}')), null);
+  assert.equal(toneOf(JSON.parse('{"toString":{},"valueOf":{}}'), 'status'), null);
+  assert.equal(toneOf(Symbol('ok'), 'status'), null);
+  assert.equal(toneOf(Object.create(null), 'status'), null);
+  assert.equal(toneOf({}), null);
+  assert.equal(toneOf('ok'), 'ok');
+  assert.equal(toneOf(200, 'status'), 'ok');
+});
+
+test('isToneColumn does not throw on a field name that cannot be read as text', () => {
+  [{ toString: {} }, { toString: false }, { toString: {}, valueOf: {} }].forEach((bad) => assert.equal(isToneColumn(bad), false));
+});

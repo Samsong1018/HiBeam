@@ -1,0 +1,74 @@
+[
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": ".slice(0, 40).replace(/-+$/, '');",
+    "replace": ".slice(0, 41).replace(/-+$/, '');",
+    "note": "slug cut at 41 characters instead of 40"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "return slug || 'source';",
+    "replace": "return slug || 'src';",
+    "note": "empty slug falls back to src instead of source"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "[A-Za-z0-9_.-]{1,40}",
+    "replace": "[A-Za-z0-9_.-]{1,39}",
+    "note": "placeholder name limit 39 instead of 40"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "if (typeof key !== 'string' || !key || known.has(key)) return;",
+    "replace": "if (typeof key !== 'string' || !key) return;",
+    "note": "templateSlots lists source ids the account already has"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "typeof mapping[id] === 'string' ? mapping[id] : '';",
+    "replace": "typeof mapping[id] === 'string' ? mapping[id] : id;",
+    "note": "unmapped slot keeps its placeholder instead of becoming empty"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "!used.has(s.id) && slugify(s.name) === want",
+    "replace": "slugify(s.name) === want",
+    "note": "suggestMapping can map two slots to one source"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "for (let n = 2; used.has(slug); n += 1) {",
+    "replace": "for (let n = 2; false; n += 1) {",
+    "note": "two sources with one name share a placeholder"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "if (placeholderName(id)) {",
+    "replace": "if (false) {",
+    "note": "existing placeholders are re-slugged as if they were ids"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "if (text.length > MAX_TEMPLATE_BYTES)",
+    "replace": "if (text.length >= MAX_TEMPLATE_BYTES)",
+    "note": "file of exactly 1 MiB rejected"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": " || !Array.isArray(def.widgets)",
+    "replace": "",
+    "note": "a definition without a widgets list is accepted"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "binding.agg === 'count' ? '' : binding.yField",
+    "replace": "binding.yField",
+    "note": "count aggregation still reports yField as a needed field"
+  },
+  {
+    "file": "Web/frontend/scripts/editor/template.js",
+    "find": "`source-${slugById.size + 1}`",
+    "replace": "`source-${slugById.size}`",
+    "note": "unnamed source numbering starts at 0"
+  }
+]
