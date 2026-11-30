@@ -8,6 +8,7 @@
 const SHELL_RULES = [
   { re: /\bgit\s+push\b[^\n]*(--force\b|--force-with-lease\b|\s-f\b)/, why: 'force-pushing rewrites shared history on main' },
   { re: /\bgit\s+reset\s+--hard\b/, why: 'git reset --hard throws away uncommitted work' },
+  { re: /\bgit\b(\s+-[-\w=./]+(\s+[^\s-][^\s]*)?)*\s+stash\b/, why: 'git stash moves uncommitted work that may not be yours out of the working tree' },
   { re: /\bgit\s+clean\s+-[a-z]*f/, why: 'git clean -f deletes untracked files' },
   { re: /\brm\s+-[a-z]*r[a-z]*\s+(\/(\s|$|\*)|~|\.{1,2}(\/\*?)?(\s|$)|\*)/, why: 'recursive delete of a broad path' },
   { re: /\b(DROP\s+(TABLE|DATABASE)|TRUNCATE\s+TABLE)\b/i, why: 'destructive SQL against the shared team database' },
