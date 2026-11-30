@@ -36941,7 +36941,7 @@ var WIDGET_TYPES = {
     min: { w: 6, h: 4 },
     maxBindings: 1,
     bindingFields: [],
-    defaults: { title: "Table", bindings: [], columns: [], limit: 50, refresh: 0, quietAfter: 0, quietField: "" }
+    defaults: { title: "Table", bindings: [], columns: [], columnFormats: [], limit: 50, refresh: 0, quietAfter: 0, quietField: "" }
   },
   text: {
     label: "Text box",
@@ -37349,23 +37349,26 @@ function newDashboard() {
 var VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 375, height: 812 } };
 var RENDER_TIMEOUT_MS = 3e4;
 var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+var INSTALL_COMMAND = "npx playwright install --only-shell chromium";
 async function LoadChromium() {
   try {
     const { chromium } = await import("playwright");
     return chromium;
   } catch {
-    throw new Error("Screenshots need Playwright. Run: npm install playwright && npx playwright install --only-shell chromium");
+    throw new Error(`Playwright isn't installed. Run: npm install playwright && ${INSTALL_COMMAND}`);
   }
 }
-async function ScreenshotBoard({ baseUrl, cookie, id, viewport = "desktop", colorScheme = "light", scale = 1 }) {
-  if (!ID_RE.test(id)) throw new Error("That is not a valid dashboard id.");
+async function LaunchBrowser() {
   const tmpChromium = await LoadChromium();
-  let tmpBrowser;
   try {
-    tmpBrowser = await tmpChromium.launch({ headless: true });
+    return await tmpChromium.launch({ headless: true });
   } catch (pErr) {
-    throw new Error(`Couldn't start headless Chromium (${pErr.message.split("\n")[0]}). Run: npx playwright install --only-shell chromium`);
+    throw new Error(`Chromium isn't installed or couldn't start (${pErr.message.split("\n")[0]}). Run: ${INSTALL_COMMAND}`);
   }
+}
+async function WithBoardPage({ baseUrl, cookie, id, viewport = "desktop", colorScheme = "light", scale = 1 }, pCapture) {
+  if (!ID_RE.test(id)) throw new Error("That is not a valid dashboard id.");
+  const tmpBrowser = await LaunchBrowser();
   try {
     const tmpContext = await tmpBrowser.newContext({
       viewport: VIEWPORTS[viewport],
@@ -37406,10 +37409,14 @@ async function ScreenshotBoard({ baseUrl, cookie, id, viewport = "desktop", colo
       return `${tmpLabel}: ${tmpText}`;
     }));
     const tmpPng = await tmpPage.locator("#board").screenshot({ type: "png", animations: "disabled" });
-    return { png: tmpPng, notes: [...tmpProblems, ...tmpNotes] };
+    const tmpBox = await tmpPage.locator("#board").boundingBox();
+    return await pCapture({ png: tmpPng, box: tmpBox, context: tmpContext, notes: [...tmpProblems, ...tmpNotes] });
   } finally {
     await tmpBrowser.close();
   }
+}
+async function ScreenshotBoard(pOpts) {
+  return WithBoardPage(pOpts, async ({ png, notes }) => ({ png, notes }));
 }
 
 // mcp/hibeam-server.mjs
@@ -37824,11 +37831,18 @@ var _definitionShape = {
   columns: external_exports.union([external_exports.literal(24), external_exports.literal(48), external_exports.literal(72), external_exports.literal(96)]).optional().describe("Grid columns, default 48. Widget x/w are in these units; h is in rows."),
   show_grid: external_exports.boolean().optional().describe("Show grid lines in the editor, default true"),
   widgets: external_exports.array(_widgetSchema).max(200).describe("Widgets on the grid"),
-  theme: external_exports.enum(["kiroween"]).optional().describe(`Board theme. "kiroween" shows the board in the Kiroween palette for every viewer; omit to follow each viewer's own light/dark setting`)
+  theme: external_exports.enum(["kiroween"]).optional().describe(`Board theme. "kiroween" shows the board in the Kiroween palette for every viewer; omit to follow each viewer's own light/dark setting`),
+  branding: external_exports.object({
+    enabled: external_exports.boolean().describe("Show the public link without HiBeam chrome"),
+    title: external_exports.string().min(1).max(80).optional().describe("Page title; the board name when omitted"),
+    logoUrl: external_exports.string().max(65536).optional().describe("Logo and favicon: an https:// URL or a PNG/JPEG/WebP/GIF base64 data: URI")
+  }).strict().optional().describe("Branded public view. When enabled and the board is public, visitors see it without the HiBeam header, footer or buttons. The server validates the logo.")
 };
-function BuildDefinition({ name, columns, show_grid: tmpShowGrid, widgets, theme }) {
+function BuildDefinition({ name, columns, show_grid: tmpShowGrid, widgets, theme, branding }) {
   const tmpDef = { name, grid: { columns: columns || 48, showGrid: tmpShowGrid !== false }, widgets };
-  return theme ? { ...tmpDef, theme } : tmpDef;
+  if (theme) tmpDef.theme = theme;
+  if (branding) tmpDef.branding = branding;
+  return tmpDef;
 }
 _server.tool(
   "create_dashboard",

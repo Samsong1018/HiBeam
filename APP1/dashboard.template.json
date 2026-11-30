@@ -2,6 +2,7 @@
   "name": "Homelab Ops",
   "grid": { "columns": 48, "showGrid": true },
   "theme": "kiroween",
+  "branding": { "enabled": true, "title": "crypt-01 status" },
   "widgets": [
     { "id": "w_title", "type": "label", "x": 0, "y": 0, "w": 32, "h": 3, "config": { "text": "crypt-01 · self-hosted homelab", "size": "md", "align": "left", "muted": false } },
     { "id": "w_sub", "type": "label", "x": 32, "y": 0, "w": 16, "h": 3, "config": { "text": "live · refreshes every 30s", "size": "sm", "align": "right", "muted": true } },
@@ -15,7 +16,7 @@
     { "id": "w_alive", "type": "pie", "x": 32, "y": 9, "w": 16, "h": 11, "config": { "title": "The living and the dead", "color": "c1", "donut": true, "legend": true, "refresh": 60, "bindings": [{ "sourceId": "{{services}}", "xField": "status", "agg": "count" }] } },
 
     { "id": "w_load", "type": "line", "x": 0, "y": 20, "w": 24, "h": 10, "config": { "title": "Load average (1 min)", "color": "c5", "smooth": true, "fill": true, "legend": false, "refresh": 30, "bindings": [{ "sourceId": "{{history}}", "xField": "time", "yField": "load1", "agg": "last" }] } },
-    { "id": "w_codes", "type": "bar", "x": 24, "y": 20, "w": 24, "h": 10, "config": { "title": "Responses by status code", "color": "c2", "horizontal": false, "stacked": false, "legend": false, "refresh": 60, "bindings": [{ "sourceId": "{{logs}}", "xField": "status", "agg": "count" }] } },
+    { "id": "w_codes", "type": "bar", "x": 24, "y": 20, "w": 24, "h": 10, "config": { "title": "Responses by status code", "color": "c2", "sort": "desc", "horizontal": false, "stacked": false, "legend": false, "refresh": 60, "bindings": [{ "sourceId": "{{logs}}", "xField": "status", "agg": "count" }] } },
 
     { "id": "w_grave", "type": "table", "x": 0, "y": 30, "w": 16, "h": 10, "config": { "title": "Service graveyard", "columns": ["service", "status", "state"], "limit": 20, "refresh": 60, "bindings": [{ "sourceId": "{{services}}" }] } },
     { "id": "w_reqs", "type": "table", "x": 16, "y": 30, "w": 32, "h": 10, "config": { "title": "Recent requests", "columns": ["time", "method", "path", "status", "bytes"], "limit": 25, "refresh": 60, "bindings": [{ "sourceId": "{{logs}}" }] } }

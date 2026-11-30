@@ -74,6 +74,7 @@ export const api = {
   saveDashboard: (id, dashboard) => http('PATCH', `/api/dashboards/${encodeURIComponent(id)}`, dashboard),
   // Separate from saveDashboard because the strict definition schema rejects a `public` field.
   setVisibility: (id, isPublic) => http('PATCH', `/api/dashboards/${encodeURIComponent(id)}/visibility`, { public: Boolean(isPublic) }),
+  getAccount: () => http('GET', '/api/account'),
   listSources: () => http('GET', '/api/sources'),
   // POST only returns { id }, so build the list entry the registry expects.
   // Spreadsheets upload their bytes in a second call; if that fails the half-made

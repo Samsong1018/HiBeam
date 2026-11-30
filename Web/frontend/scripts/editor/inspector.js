@@ -9,14 +9,15 @@ import { h, clear, uid } from './dom.js';
 import { WIDGET_TYPES, COLOR_TOKENS, REFRESH_OPTIONS, iconSvg, isDataWidget } from './widget-types.js';
 import { AGGREGATIONS, BUCKET_OPTIONS, MAX_THRESHOLDS, MAX_THRESHOLD_LABEL } from './data.js';
 import { QUIET_OPTIONS, findTimeField } from './quiet.js';
-import { COLUMN_OPTIONS, BOARD_THEMES, setGrid, setTheme, updateConfig, removeWidget, duplicateWidget } from './model.js';
+import { COLUMN_OPTIONS, BOARD_THEMES, setGrid, setTheme, setBranding, updateConfig, removeWidget, duplicateWidget } from './model.js';
 import { extraSections, bindingLabels, yTakesAnyField, pickDefaults, afterPickSource } from './inspector-extra.js';
 import { comboAllowed } from './combo.js';
+import { COLUMN_FORMAT_KINDS, MAX_SYMBOL, MAX_DECIMALS, DEFAULT_SYMBOL, formatLookup, setColumnFormat } from './table-format.js';
 
 const NEW_SOURCE = '__new__';
 const EMPTY_BINDING = { sourceId: '', xField: '', yField: '', agg: 'sum' };
 
-export function createInspector({ el, store, registry, onSelect, openSourceDialog }) {
+export function createInspector({ el, store, registry, onSelect, openSourceDialog, isDemo = false }) {
   let selectedId = null;
 
   const selected = () => store.get().widgets.find((w) => w.id === selectedId) || null;
@@ -216,6 +217,58 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
     return box;
   }
 
+  // Table "Number format": one row per numeric column. Reads the setting fresh on every
+  // change, because the inspector isn't rebuilt while you edit (see the header comment).
+  const FORMAT_LABELS = { none: 'None', number: 'Number (1,234.5)', currency: 'Currency ($1,234.50)', percent: 'Percent (12.5%)', fixed: 'Fixed decimals (1234.50)' };
+  const KIND_DECIMALS = { number: 'Auto', currency: 'Default (2)', percent: 'Default (1)', fixed: 'Default (2)' };
+  function numberFormats(widget) {
+    const [binding] = widget.config.bindings;
+    if (!binding?.sourceId) return null;
+    const legend = h('legend', { class: 'field-label' }, 'Number format');
+    const box = h('fieldset', { class: 'field' }, legend, h('p', { class: 'field-hint' }, 'Loading…'));
+    const current = (column) => formatLookup(selected()?.config.columnFormats)(column);
+    const save = (column, format, coalesce) => patch({ columnFormats: setColumnFormat(selected().config.columnFormats, column, format) }, coalesce);
+    registry.fields(binding.sourceId).then((fields) => {
+      const numeric = fields.filter((f) => f.type === 'number');
+      if (!numeric.length) { box.replaceChildren(legend, h('p', { class: 'field-hint' }, 'This source has no numeric columns.')); return; }
+      const rows = numeric.map((f, i) => {
+        const format = current(f.name);
+        const kindId = fieldId(`fmt-kind-${i}`);
+        const kind = h('select', {
+          id: kindId, value: format?.kind || 'none',
+          onchange: (e) => {
+            const next = e.target.value;
+            const old = current(f.name);
+            save(f.name, next === 'none' ? null : { kind: next, ...(old?.decimals !== undefined && { decimals: old.decimals }) });
+            render();
+            document.getElementById(kindId)?.focus(); // render() rebuilds the panel; keep the keyboard where it was
+          },
+        }, ['none', ...COLUMN_FORMAT_KINDS].map((k) => h('option', { value: k }, FORMAT_LABELS[k])));
+        const extras = [];
+        if (format?.kind === 'currency') {
+          extras.push(h('input', {
+            type: 'text', maxlength: String(MAX_SYMBOL), placeholder: 'none', value: format.symbol ?? DEFAULT_SYMBOL,
+            'aria-label': `Currency symbol for ${f.name}`,
+            oninput: (e) => save(f.name, { ...current(f.name), symbol: e.target.value.slice(0, MAX_SYMBOL) }, `fmt-symbol-${f.name}`),
+          }));
+        }
+        if (format) {
+          extras.push(h('select', {
+            value: format.decimals === undefined ? '' : String(format.decimals), 'aria-label': `Decimal places for ${f.name}`,
+            onchange: (e) => {
+              const { decimals: _drop, ...rest } = current(f.name) || format;
+              save(f.name, e.target.value === '' ? rest : { ...rest, decimals: Number(e.target.value) });
+            },
+          }, h('option', { value: '' }, KIND_DECIMALS[format.kind]),
+          Array.from({ length: MAX_DECIMALS + 1 }, (_, n) => h('option', { value: String(n) }, `${n} decimal${n === 1 ? '' : 's'}`))));
+        }
+        return h('div', { class: 'format-row' }, h('label', { for: kindId }, f.name), kind, ...extras);
+      });
+      box.replaceChildren(legend, ...rows, h('p', { class: 'field-hint' }, 'Only changes how the number is written. Columns left on None show as they came.'));
+    }, () => box.replaceChildren(legend, h('p', { class: 'field-error' }, 'Couldn\'t load columns.')));
+    return box;
+  }
+
   function dataSection(widget) {
     const def = WIDGET_TYPES[widget.type];
     const bindings = widget.config.bindings.length ? widget.config.bindings : [EMPTY_BINDING];
@@ -226,6 +279,7 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
         onclick: () => { patch({ bindings: [...widget.config.bindings, { ...EMPTY_BINDING }] }); render(); },
       }, '+ Add series'),
       widget.type === 'table' && tableColumns(widget),
+      widget.type === 'table' && numberFormats(widget),
       selectField('Refresh', 'refresh', REFRESH_OPTIONS, { numeric: true }));
   }
 
@@ -401,6 +455,43 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
     ];
   }
 
+  // Branded public view. The error and thumbnail are updated in place from the save status,
+  // so a re-render never steals focus from the field being typed in.
+  let saveError = '';
+  let savedLogo = store.get().branding?.logoUrl || ''; // a loaded board is already saved
+  let brandingUi = null;
+  function paintBrandingUi() {
+    if (!brandingUi || !brandingUi.error.isConnected) return;
+    brandingUi.error.textContent = saveError;
+    const logoInput = brandingUi.logoInput;
+    if (saveError) logoInput.setAttribute('aria-invalid', 'true'); else logoInput.removeAttribute('aria-invalid');
+    const current = store.get().branding?.logoUrl || '';
+    brandingUi.thumb.replaceChildren(...(savedLogo && savedLogo === current
+      ? [h('img', { class: 'brand-thumb', src: savedLogo, alt: 'Saved logo', referrerpolicy: 'no-referrer' })] : []));
+  }
+  function brandingSection() {
+    const branding = store.get().branding || {};
+    const logoInput = h('input', {
+      id: fieldId('brand-logo'), type: 'text', value: branding.logoUrl ?? '', spellcheck: 'false', autocomplete: 'off',
+      placeholder: 'https://example.com/logo.png', 'aria-describedby': 'insp-brand-logo-error',
+      oninput: (e) => commit((d) => setBranding(d, { logoUrl: e.target.value }), 'brand-logo'),
+    });
+    const error = h('p', { class: 'field-error', id: 'insp-brand-logo-error', role: 'alert' });
+    const thumb = h('div', { class: 'brand-thumb-row' });
+    brandingUi = { error, thumb, logoInput };
+    paintBrandingUi();
+    return section('Branded public view',
+      h('label', { class: 'check' },
+        h('input', { type: 'checkbox', role: 'switch', checked: branding.enabled === true, onchange: (e) => commit((d) => setBranding(d, { enabled: e.target.checked })) }),
+        h('span', {}, 'Branded public view')),
+      h('p', { class: 'field-hint' }, 'On a public link, visitors see this board without the HiBeam header, footer or buttons. You keep the normal page and can preview it.'),
+      field('Page title', h('input', {
+        id: fieldId('brand-title'), type: 'text', maxlength: '80', value: branding.title ?? '', placeholder: store.get().name,
+        oninput: (e) => commit((d) => setBranding(d, { title: e.target.value }), 'brand-title'),
+      }), 'Leave blank to use the board name.'),
+      field('Logo or favicon URL', logoInput, 'An https:// image or a small PNG, JPEG, WebP or GIF data: URI. Visitors\' browsers contact the logo\'s host when they open the page.'),
+      error, thumb);
+  }
   function dashboardPanel() {
     const { grid, widgets, theme = '' } = store.get();
     return [
@@ -420,6 +511,7 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
           onchange: (e) => commit((d) => setTheme(d, e.target.value)),
         }, BOARD_THEMES.map((t) => h('option', { value: t.value }, t.label))),
         'Kiroween shows this board in the Halloween palette for everyone who opens it, including the public link and exports.')),
+      isDemo ? null : brandingSection(),
       section('Overview',
         h('p', { class: 'insp-note' }, widgets.length ? `${widgets.length} component${widgets.length === 1 ? '' : 's'} on this dashboard.` : 'Drag a component from the left onto the canvas to start.')),
       section('Shortcuts',
@@ -440,7 +532,7 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
     if (meta.origin === 'inspector' && meta.kind === 'commit') return;
     const before = prev.widgets.find((w) => w.id === selectedId);
     const after = next.widgets.find((w) => w.id === selectedId);
-    const unchanged = selectedId ? before?.config === after?.config && Boolean(after) : prev.grid === next.grid && prev.theme === next.theme && prev.widgets.length === next.widgets.length;
+    const unchanged = selectedId ? before?.config === after?.config && Boolean(after) : prev.grid === next.grid && prev.theme === next.theme && prev.branding === next.branding && prev.widgets.length === next.widgets.length;
     if (!unchanged) render();
   });
   registry.subscribe(() => render());
@@ -452,5 +544,13 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
       render();
     },
     render,
+    // save status from autosave: shows the server's message next to the logo field,
+    // and the thumbnail once the value has been saved
+    setSaveStatus(status) {
+      const match = status.state === 'error' ? /branding\.logoUrl: ([^;]*)/.exec(status.error || '') : null;
+      saveError = match ? match[1].trim() : '';
+      if (status.state === 'saved') savedLogo = store.get().branding?.logoUrl || '';
+      paintBrandingUi();
+    },
   };
 }

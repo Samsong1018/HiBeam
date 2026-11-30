@@ -728,3 +728,12 @@ kbd {
     color: var(--color-text-muted);
   }
 }
+
+/* Table "Number format": a column name, then its format controls on a row of their own */
+.format-row { display: grid; gap: 0.35rem; padding: 0.5rem 0; border-top: 1px solid var(--color-border); }
+.format-row:first-of-type { border-top: none; }
+.format-row > label { text-transform: none; letter-spacing: normal; font-family: inherit; color: var(--color-text); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.format-row > input, .format-row > select { width: 100%; min-width: 0; }
+/* branded public view: saved logo thumbnail in the board settings */
+.brand-thumb-row:empty { display: none; }
+.brand-thumb { max-width: 100%; max-height: 3rem; object-fit: contain; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 4px); padding: 0.25rem; background: var(--color-surface); }

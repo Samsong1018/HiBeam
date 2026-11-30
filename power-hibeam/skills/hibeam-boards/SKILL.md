@@ -47,6 +47,7 @@ The `hibeam` MCP server logs in as a real HiBeam account and works on that accou
 | `thresholds` | line | Up to 3 dashed reference lines: `[{ "value": 90, "label": "CPU limit", "tone": "danger" }]`. Tone is `warn`, `danger` or `ok`; the y axis stretches to show them |
 | `quietAfter`, `quietField` | data widgets | **Gone quiet.** Minutes (5, 15, 60, 1440, 10080, 44640). When the newest timestamp in `quietField` is older than that, the widget fades and a ghost says when the source last reported. A failed refresh does the same on its own |
 | `theme: "kiroween"` | board | Halloween palette for everyone who opens the board |
+| `branding: { enabled, title?, logoUrl? }` | board | Public link shows the board without the HiBeam header, footer and buttons; `logoUrl` is an https URL or a raster data URI |
 
 Set `quietField` explicitly (for example `sampledAt`). Public links only receive the columns a board uses, so an auto-detected column would be missing there.
 

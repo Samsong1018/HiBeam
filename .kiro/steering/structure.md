@@ -14,7 +14,7 @@ Web/backend/lib/repos/          SQL, every query takes the owner id
 Web/backend/lib/connectors/     logs, scrape, spreadsheet, sql parsers
 Web/backend/lib/source-connector.js   All outbound fetches (SSRF guard lives here)
 Web/frontend/pages/             login, home, edit, view, account (.html)
-Web/frontend/scripts/editor/    Editor modules; pure ones (data, model, generator, kpi, semantic, quiet, template) are unit-tested
+Web/frontend/scripts/editor/    Editor modules; pure ones (data, model, generator, kpi, semantic, quiet, template, table-format) are unit-tested
 Web/frontend/scripts/view/      Read-only viewer, export
 Web/frontend/scripts/home/      Dashboards page: import a layout (.template.json)
 Web/frontend/style/style.css    Design tokens (light, dark, kiroween)

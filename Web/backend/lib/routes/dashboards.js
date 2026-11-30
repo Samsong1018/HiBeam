@@ -6,11 +6,13 @@ const { ok, fail } = require('../envelope');
 const { MapLimited, SOURCE_FETCH_CONCURRENCY, MAX_DASHBOARDS_PER_USER } = require('../limits');
 const { isValidId, validateDashboardDefinition, collectSourceIds } = require('../validators');
 const { LayoutPreview } = require('../layout-preview');
+const { IsDemoEmail } = require('../demo');
 
 const NOT_FOUND = 'Not found';
 const BAD_ID = 'Invalid id';
 const BAD_SOURCE = 'Definition references a source that does not exist';
 const BAD_VISIBILITY = 'public must be true or false';
+const BRANDING_IN_DEMO = "Branding isn't available in the demo";
 const SOURCE_FAILED = 'Source unreachable';
 const MAX_BODY = '1mb';
 
@@ -70,13 +72,33 @@ function CreateDashboardsRouter(pDeps)
   });
 
   // Validates the body and source ownership. Returns { value } or sends a 400 and returns null.
-  async function ReadDefinition(pReq, pRes)
+  async function ReadDefinition(pReq, pRes, pExisting)
   {
     const tmpResult = validateDashboardDefinition(pReq.body);
     if (!tmpResult.ok)
     {
       fail(pRes, 400, FieldsToMessage(tmpResult.fields));
       return null;
+    }
+    // Demo accounts can't turn branding on or change it. A demo copy of a showcase board arrives
+    // with branding already enabled (copied server-side), so a save that keeps that branding
+    // exactly as it was is accepted. Changing its title or logo is not, or a demo account could
+    // dress a public board up as another site.
+    const tmpNewBranding = tmpResult.value.branding;
+    if (tmpNewBranding && tmpNewBranding.enabled === true)
+    {
+      const tmpOldBranding = pExisting && pExisting.definition ? pExisting.definition.branding : undefined;
+      const tmpUnchanged = Boolean(tmpOldBranding) && tmpOldBranding.enabled === true
+        && JSON.stringify(tmpOldBranding) === JSON.stringify(tmpNewBranding);
+      if (!tmpUnchanged)
+      {
+        const tmpEmail = await tmpRepos.users.getEmail(pReq.userId);
+        if (IsDemoEmail(tmpEmail))
+        {
+          fail(pRes, 403, BRANDING_IN_DEMO);
+          return null;
+        }
+      }
     }
     const tmpIds = collectSourceIds(tmpResult.value);
     if (tmpIds.length > 0)
@@ -125,7 +147,7 @@ function CreateDashboardsRouter(pDeps)
     // Existence first, so a foreign id never reveals anything through validation errors.
     const tmpExisting = await tmpRepos.dashboards.get(pReq.userId, pReq.params.id);
     if (!tmpExisting) return fail(pRes, 404, NOT_FOUND);
-    const tmpDef = await ReadDefinition(pReq, pRes);
+    const tmpDef = await ReadDefinition(pReq, pRes, tmpExisting);
     if (!tmpDef) return null;
     const tmpUpdated = await tmpRepos.dashboards.update(pReq.userId, pReq.params.id, { name: tmpDef.name, definition: tmpDef });
     if (!tmpUpdated) return fail(pRes, 404, NOT_FOUND);
