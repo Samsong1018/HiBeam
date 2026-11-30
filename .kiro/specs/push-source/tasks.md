@@ -57,7 +57,8 @@ Backend and agent code use the backend style: `tmp` locals, `p` parameters, Pasc
 
 - [x] 8. Checkpoint: `npm run check && npm test` pass
 
-- [ ] 9. Review before the live server
+- [x] 9. Review before the live server
   - [x] 9.1 Run the `security-reviewer` agent on the diff and fix what it finds
     - _Requirements: 8.5_
-  - [ ] 9.2 Apply `003_push_sources.sql` to the live database, deploy, and push once from the real server (done by the owner, not by an agent)
+  - [x] 9.2 Apply `003_push_sources.sql` to the live database, deploy, and push once from the real server (done by the owner, not by an agent)
+    - Nov 29: migration applied and push confirmed live by the owner. A second `security-reviewer` pass found no Critical or High issues. Follow-up: confirm `TRUST_PROXY` is set in the live `.env` (the per-IP failure limiter locks out valid agents behind an unconfigured proxy).
