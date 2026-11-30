@@ -110,6 +110,10 @@ async function boot() {
     return;
   }
 
+  // Demo accounts (email @demo.invalid) can't use branding; the server refuses it too.
+  const account = await api.getAccount().catch(() => null);
+  const isDemo = typeof account?.email === 'string' && account.email.toLowerCase().endsWith('@demo.invalid');
+
   const store = createStore(initial);
   let selectedId = null;
   let canvas;
@@ -130,7 +134,7 @@ async function boot() {
     store,
     onSourceReplaced: (sourceId) => canvas.rerenderSource(sourceId),
   });
-  inspector = createInspector({ el: els.inspector, store, registry, onSelect: select, openSourceDialog: sourcePanel.openDialog });
+  inspector = createInspector({ el: els.inspector, store, registry, onSelect: select, openSourceDialog: sourcePanel.openDialog, isDemo });
   inspector.render();
   sourcePanel.renderList();
   const generateDialog = createGenerateDialog({
@@ -157,7 +161,7 @@ async function boot() {
   const autosave = createAutosave({
     store,
     id: rawId,
-    onStatus: paintStatus,
+    onStatus: (status) => { paintStatus(status); inspector?.setSaveStatus(status); },
     onCreated(id) {
       window.history.replaceState(null, '', `/edit/${encodeURIComponent(id)}${window.location.search}`);
       setPreview(id);

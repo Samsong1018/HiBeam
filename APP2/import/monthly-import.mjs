@@ -25,9 +25,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = path.join(HERE, '../dashboard.template.json');
 const REQUIRED = Object.entries(SHEETS).filter(([, pDef]) => !pDef.optional);
 
-const Log = (pText) => process.stdout.write(`${pText}\n`);
+const DefaultLog = (pText) => process.stdout.write(`${pText}\n`);
 
-function ParseCli(pArgv)
+export function ParseCli(pArgv)
 {
     const { values: tmpValues, positionals: tmpPos } = parseArgs({
         args: pArgv,
@@ -45,7 +45,7 @@ function ParseCli(pArgv)
     return { file: tmpPos[0], setup: tmpValues.setup, dryRun: tmpValues['dry-run'], year: tmpYear, state: tmpValues.state, help: tmpValues.help };
 }
 
-async function UploadAll(pClient, pFile, pSourceIds)
+async function UploadAll(pClient, pFile, pSourceIds, Log)
 {
     const tmpBytes = await fs.readFile(pFile);
     for (const [tmpKey, tmpDef] of REQUIRED)
@@ -59,7 +59,7 @@ async function UploadAll(pClient, pFile, pSourceIds)
     }
 }
 
-async function Setup(pClient, pFile, pReport)
+async function Setup(pClient, pFile, pReport, Log)
 {
     Log('Creating one Excel source per sheet…');
     const tmpIds = {};
@@ -68,7 +68,7 @@ async function Setup(pClient, pFile, pReport)
         const tmpCreated = await pClient.post('/api/sources', { name: `Money · ${tmpDef.name}`, type: 'excel', key: JSON.stringify({ sheet: tmpDef.name }) });
         tmpIds[tmpKey] = tmpCreated.id;
     }
-    await UploadAll(pClient, pFile, tmpIds);
+    await UploadAll(pClient, pFile, tmpIds, Log);
 
     const tmpTemplate = await fs.readFile(TEMPLATE, 'utf8');
     const tmpFilled = tmpTemplate.replace(/\{\{(\w+)\}\}/g, (pMatch, pKey) =>
@@ -81,39 +81,47 @@ async function Setup(pClient, pFile, pReport)
     return { dashboardId: tmpDash.id, sources: tmpIds };
 }
 
-async function Monthly(pClient, pFile, pReport, pState)
+async function Monthly(pClient, pFile, pReport, pState, Log)
 {
     Log('Uploading the workbook to every source…');
-    await UploadAll(pClient, pFile, pState.sources);
+    await UploadAll(pClient, pFile, pState.sources, Log);
     const tmpDash = await pClient.get(`/api/dashboards/${encodeURIComponent(pState.dashboardId)}`);
     const { definition: tmpNext, warnings: tmpWarnings } = ApplyReport(tmpDash.definition, pReport);
     tmpWarnings.forEach((pW) => Log(`  ! ${pW}`));
     await pClient.patch(`/api/dashboards/${encodeURIComponent(pState.dashboardId)}`, tmpNext);
 }
 
-async function Main()
+/**
+ * The whole import for parsed CLI options. Sheet checks run first, then pDeps.beforeNetwork(report)
+ * (may throw to stop the run), then the first network call.
+ * @param {string[]} pArgv  same arguments as the CLI
+ * @param {{ createClient?: Function, log?: Function, beforeNetwork?: Function, hints?: boolean }} [pDeps]
+ * @returns {Promise<{ report: object, state: object|null, client: object|null }>}
+ */
+export async function RunImport(pArgv, pDeps = {})
 {
-    const tmpCli = ParseCli(process.argv.slice(2));
-    if (tmpCli.help || !tmpCli.file)
-    {
-        Log('Usage: node APP2/import/monthly-import.mjs <workbook.xlsx> [--setup] [--dry-run] [--year YYYY] [--state FILE]');
-        process.exitCode = tmpCli.help ? 0 : 1;
-        return;
-    }
+    const tmpCreateClient = pDeps.createClient ?? CreateClient;
+    const Log = pDeps.log ?? DefaultLog;
+    return ImportWith(ParseCli(pArgv), tmpCreateClient, Log, pDeps.beforeNetwork, pDeps.hints !== false);
+}
 
+async function ImportWith(pCli, pCreateClient, Log, pBeforeNetwork, pHints)
+{
+    const tmpCli = pCli;
     const tmpSheets = await ReadWorkbook(tmpCli.file);
     CheckSheets(tmpSheets);
     const tmpReport = BuildReport(tmpSheets, { year: tmpCli.year });
     Log(`${tmpReport.name} · ${tmpReport.month} ${tmpReport.year}`);
     Log(`Spent $${tmpReport.spentTotal.toLocaleString("en-US")} of $${tmpReport.budgetTotal.toLocaleString("en-US")} budgeted`);
     Log(`This month: ${tmpReport.caption}`);
-    if (tmpCli.dryRun) return;
+    if (tmpCli.dryRun) return { report: tmpReport, state: null, client: null };
+    if (pBeforeNetwork) await pBeforeNetwork(tmpReport);
 
-    const tmpClient = CreateClient();
+    const tmpClient = pCreateClient();
     let tmpState;
     if (tmpCli.setup)
     {
-        tmpState = await Setup(tmpClient, tmpCli.file, tmpReport);
+        tmpState = await Setup(tmpClient, tmpCli.file, tmpReport, Log);
         await fs.writeFile(tmpCli.state, `${JSON.stringify(tmpState, null, 2)}\n`);
         const tmpShown = path.relative(process.cwd(), tmpCli.state);
         Log(`Saved source and board ids to ${tmpShown.startsWith('..') ? tmpCli.state : tmpShown}`);
@@ -122,16 +130,33 @@ async function Main()
     {
         try { tmpState = JSON.parse(await fs.readFile(tmpCli.state, 'utf8')); }
         catch { throw new Error(`No state file at ${tmpCli.state}. Run once with --setup.`); }
-        await Monthly(tmpClient, tmpCli.file, tmpReport, tmpState);
+        await Monthly(tmpClient, tmpCli.file, tmpReport, tmpState, Log);
     }
 
     Log('');
     Log(`Board: ${tmpClient.baseUrl}/view/${encodeURIComponent(tmpState.dashboardId)}`);
-    Log(`Then Export → Export as PDF, and save it as ${PdfName(tmpReport)}`);
+    if (pHints) Log(`Then Export → Export as PDF, and save it as ${PdfName(tmpReport)}`);
+    return { report: tmpReport, state: tmpState, client: tmpClient };
 }
 
-Main().catch((pErr) =>
+async function Main()
 {
-    process.stderr.write(`monthly-import: ${pErr.message}\n`);
-    process.exitCode = 1;
-});
+    const tmpCli = ParseCli(process.argv.slice(2));
+    if (tmpCli.help || !tmpCli.file)
+    {
+        DefaultLog('Usage: node APP2/import/monthly-import.mjs <workbook.xlsx> [--setup] [--dry-run] [--year YYYY] [--state FILE]');
+        process.exitCode = tmpCli.help ? 0 : 1;
+        return;
+    }
+    await RunImport(process.argv.slice(2));
+}
+
+// run as a command, not when report-command.mjs or a test imports RunImport
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+{
+    Main().catch((pErr) =>
+    {
+        process.stderr.write(`monthly-import: ${pErr.message}\n`);
+        process.exitCode = 1;
+    });
+}

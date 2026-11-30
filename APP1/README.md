@@ -126,6 +126,8 @@ npm run app1:setup -- --agent https://your-domain.example/hibeam-agent --public 
 
 The script reads the agent token from `APP1/agent/.env` (or `AGENT_TOKEN`), never from the command line, so it stays out of your shell history. If any source fails its test, the script deletes the four sources it made and tells you which one failed, so you can fix it and run it again.
 
+### The status page
+The template turns on HiBeam's **branded public view** (`"branding": { "enabled": true, "title": "crypt-01 status" }`). Once the board is shared (`--public`, or **Share** on the board), open its link in a signed-out window: it shows the board under the title "crypt-01 status", with no HiBeam header, footer or buttons. You, signed in, still see the normal page. Use **Preview branded view** on the view page to see what visitors see, and **Exit preview** to come back. Add a `logoUrl` in the board settings if you want a logo and favicon.
 ### With the HiBeam MCP server (how we did it)
 
 With `mcp/hibeam-server.mjs` connected in Kiro, ask:

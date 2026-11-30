@@ -7,12 +7,13 @@
 
 import { h, clear } from './dom.js';
 import { WIDGET_TYPES, REFRESH_OPTIONS, isDataWidget } from './widget-types.js';
-import { AGGREGATIONS, aggregate, groupSeries, mergeSeries, bucketSeries, mergeTimeSeries, fieldsOf, formatNumber, formatCellValue, sortBars, foldPieSlices } from './data.js';
+import { AGGREGATIONS, aggregate, groupSeries, mergeSeries, bucketSeries, mergeTimeSeries, fieldsOf, formatNumber, sortBars, foldPieSlices } from './data.js';
 import { createChart } from './charts.js';
 import { kpiStatus, kpiDelta, deltaTone, sparklinePoints } from './kpi.js';
 import { toneOf, isToneColumn } from './semantic.js';
 import { staleState, quietText } from './quiet.js';
 import { fitRows } from './fit-rows.js';
+import { formatLookup, formatTableCell } from './table-format.js';
 import { renderGauge, renderStatus, statusFlag } from './render-gauge-status.js';
 
 const noop = () => {};
@@ -124,12 +125,16 @@ function renderKpi(body, widget, rows, source) {
   bakeSparkColor(spark);
 }
 
-function cell(row, column) {
+// `format` is the column's number format from the table's columnFormats, or null.
+// Unset columns keep their exact old output; a formatted column also gets is-num
+// (right-aligned) whether or not this particular value was numeric.
+function cell(row, column, format) {
   const value = row[column] ?? '';
   const tone = isToneColumn(column) ? toneOf(value, column) : null;
-  const { text, raw } = formatCellValue(value);
-  const attrs = tone ? { class: 'is-toned', dataset: { tone } } : {};
-  return h('td', raw ? { ...attrs, title: raw } : attrs, text);
+  const { text, raw } = formatTableCell(value, format);
+  const classes = [tone && 'is-toned', format && 'is-num'].filter(Boolean).join(' ');
+  const attrs = { ...(classes && { class: classes }), ...(tone && { dataset: { tone } }), ...(raw && { title: raw }) };
+  return h('td', attrs, text);
 }
 
 function renderTable(body, widget, rows) {
@@ -137,10 +142,11 @@ function renderTable(body, widget, rows) {
   const columns = widget.config.columns.filter((c) => all.includes(c));
   const shown = columns.length ? columns : all;
   const limit = Math.min(Math.max(Number(widget.config.limit) || 50, 1), 500);
+  const formatFor = formatLookup(widget.config.columnFormats);
   const wrap = h('div', { class: 'widget-table-wrap widget-nodrag' },
     h('table', { class: 'widget-table' },
-      h('thead', {}, h('tr', {}, shown.map((c) => h('th', { scope: 'col' }, c)))),
-      h('tbody', {}, rows.slice(0, limit).map((row) => h('tr', {}, shown.map((c) => cell(row, c)))))));
+      h('thead', {}, h('tr', {}, shown.map((c) => h('th', formatFor(c) ? { scope: 'col', class: 'is-num' } : { scope: 'col' }, c)))),
+      h('tbody', {}, rows.slice(0, limit).map((row) => h('tr', {}, shown.map((c) => cell(row, c, formatFor(c))))))));
   const more = h('button', { type: 'button', class: 'table-more widget-nodrag', hidden: true, title: 'Show every row' });
   body.append(wrap, more);
   return fitRows(wrap, more);

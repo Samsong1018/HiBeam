@@ -13,6 +13,7 @@
 import { WIDGET_TYPES, COLOR_TOKENS, REFRESH_OPTIONS } from './widget-types.js';
 import { scaleLayout, TIME_BUCKETS, normalizeThresholds } from './data.js';
 import { normalizeKpiConfig } from './kpi.js';
+import { normalizeColumnFormats } from './table-format.js';
 import { normalizeQuietConfig } from './quiet.js';
 import { normalizeGaugeConfig } from './gauge.js';
 import { normalizeStatusConfig } from './status-strip.js';
@@ -60,6 +61,25 @@ export function setTheme(dash, theme) {
   return dash.theme === theme ? dash : { ...dash, theme };
 }
 
+// Branded public view: { enabled, title?, logoUrl? }. Patch keys merge over what is there.
+// Turning `enabled` off keeps title and logoUrl so they come back. Empty strings drop the key.
+// The block disappears only when nothing is set and the view is off.
+const MAX_BRANDING_TITLE = 80;
+const MAX_BRANDING_LOGO = 65536;
+export function setBranding(dash, patch) {
+  const merged = { ...(dash.branding || {}), ...(patch || {}) };
+  const next = { enabled: merged.enabled === true };
+  if (typeof merged.title === 'string' && merged.title.trim() !== '') next.title = merged.title.slice(0, MAX_BRANDING_TITLE);
+  if (typeof merged.logoUrl === 'string' && merged.logoUrl.trim() !== '') next.logoUrl = merged.logoUrl.trim().slice(0, MAX_BRANDING_LOGO);
+  if (!next.enabled && !('title' in next) && !('logoUrl' in next)) {
+    if (!('branding' in dash)) return dash;
+    const { branding: _drop, ...rest } = dash;
+    return rest;
+  }
+  const old = dash.branding;
+  if (old && old.enabled === next.enabled && old.title === next.title && old.logoUrl === next.logoUrl) return dash;
+  return { ...dash, branding: next };
+}
 export function addWidget(dash, widget) {
   if (dash.widgets.length >= MAX_WIDGETS) return dash;
   return { ...dash, widgets: [...dash.widgets, widget] };
@@ -150,6 +170,8 @@ function normalizeWidget(raw, columns) {
   if ('text' in config) config.text = str(config.text, MAX_NAME);
   // only the intervals the editor offers; anything else (0.01, '5', NaN) means off
   if ('refresh' in config && !REFRESH_OPTIONS.some((o) => o.value === config.refresh)) config.refresh = 0;
+  if (raw.type === 'table') config.columnFormats = normalizeColumnFormats(config.columnFormats);
+  else delete config.columnFormats;
   if (raw.type === 'kpi') Object.assign(config, normalizeKpiConfig(config));
   if (raw.type === 'gauge') Object.assign(config, normalizeGaugeConfig(config));
   if (raw.type === 'status') Object.assign(config, normalizeStatusConfig(config));
@@ -180,5 +202,5 @@ export function normalizeDashboard(raw) {
       .map((w) => normalizeWidget(w, columns))
       .filter(Boolean),
   };
-  return setTheme(dash, raw?.theme);
+  return setBranding(setTheme(dash, raw?.theme), raw?.branding);
 }

@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isValidId } = require('./validators');
+const { isValidId, IsValidLogoUrl } = require('./validators');
 
 /*
   Link-preview metadata (Open Graph, Twitter card, description, icons) for the HTML pages.
@@ -49,6 +49,9 @@ const ROUTES = Object.freeze([
 const LEGACY_PATTERN = /^\/(?:pages\/([a-z]+)\.html|index\.html)$/;
 const LEGACY_TARGETS = Object.freeze({ home: '/', login: '/login', account: '/account', view: '/view', edit: '/edit' });
 const MAX_NAME = 120;
+const BRANDED_DESCRIPTION = 'A live status page.';
+const BODY_CLASS_MARKER = '<!--#body-class-->';
+const DEFAULT_ICON_RE = /[ \t]*<link rel="icon"[^>]*>\r?\n?/g;
 
 function escapeHtml(value) {
   return String(value)
@@ -78,20 +81,21 @@ function cleanText(value, max) {
 }
 
 // Pure: the tags that replace the marker. title is the page title without the site suffix.
-function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = '/', index = false } = {}) {
-  const fullTitle = pageTitle(title);
+function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = '/', index = false, branding = null } = {}) {
+  const fullTitle = documentTitle(title, branding);
+  const siteName = branding ? fullTitle : SITE_NAME;
   description = cleanText(description, 300) || SITE_DESCRIPTION;
   const abs = (p) => `${baseUrl}${p}`;
   const tags = [
     ['meta', { name: 'description', content: description }],
     ['meta', { name: 'robots', content: index ? 'index, follow' : 'noindex' }],
     ['meta', { name: 'theme-color', content: THEME_COLOR }],
-    ['meta', { name: 'application-name', content: SITE_NAME }],
-    ['meta', { name: 'apple-mobile-web-app-title', content: SITE_NAME }],
+    ['meta', { name: 'application-name', content: siteName }],
+    ['meta', { name: 'apple-mobile-web-app-title', content: siteName }],
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     ['link', { rel: 'manifest', href: '/site.webmanifest' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:site_name', content: SITE_NAME }],
+    ['meta', { property: 'og:site_name', content: siteName }],
     ['meta', { property: 'og:title', content: fullTitle }],
     ['meta', { property: 'og:description', content: description }],
     ['meta', { property: 'og:url', content: abs(url) }],
@@ -108,6 +112,7 @@ function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = 
     ['meta', { name: 'twitter:image:alt', content: IMAGE.alt }],
   ];
   if (baseUrl) tags.push(['link', { rel: 'canonical', href: abs(url) }]);
+  if (brandedIcon(branding)) tags.push(['link', { rel: 'icon', href: branding.logoUrl, referrerpolicy: 'no-referrer' }]);
 
   return tags
     .map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${escapeHtml(v)}"`).join(' ')}>`)
@@ -120,12 +125,22 @@ function pageTitle(title) {
   return text ? `${text} · ${SITE_NAME}` : SITE_NAME;
 }
 
+// A branded board's title stands alone; every other page gets the " · HiBeam" suffix.
+function documentTitle(title, branding) {
+  return branding ? (cleanText(branding.title, MAX_NAME) || SITE_NAME) : pageTitle(title);
+}
+// The saved logo passed validation on save; this only guards against an unexpected stored value.
+function brandedIcon(branding) {
+  return Boolean(branding) && typeof branding.logoUrl === 'string' && IsValidLogoUrl(branding.logoUrl);
+}
 // Pure: swap the marker and the <title> in a page.
 function renderPage(html, meta) {
-  const fullTitle = pageTitle(meta.title);
+  const fullTitle = documentTitle(meta.title, meta.branding);
+  if (brandedIcon(meta.branding)) html = html.replace(DEFAULT_ICON_RE, '');
   return html
-    .replace(MARKER, buildMeta(meta))
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(fullTitle)}</title>`);
+    .replace(BODY_CLASS_MARKER, meta.branding ? ' is-branded' : '')
+    .replace(MARKER, () => buildMeta(meta))
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(fullTitle)}</title>`);
 }
 
 // Tags for a public board, or null to fall back to the page defaults.
@@ -136,6 +151,17 @@ async function publicBoardMeta(getPublic, rawId) {
   const name = cleanText(row.definition?.name || row.name, MAX_NAME);
   if (!name) return null;
   const count = Array.isArray(row.definition?.widgets) ? row.definition.widgets.length : 0;
+  const branding = row.definition?.branding;
+  if (branding?.enabled === true) {
+    const title = cleanText(branding.title, MAX_NAME) || name; // no title set: use the board name
+    const logoUrl = typeof branding.logoUrl === 'string' && IsValidLogoUrl(branding.logoUrl) ? branding.logoUrl : undefined;
+    return {
+      title,
+      description: BRANDED_DESCRIPTION,
+      url: `/view/${encodeURIComponent(rawId)}`,
+      branding: logoUrl ? { title, logoUrl } : { title },
+    };
+  }
   const description = count > 0
     ? `A live dashboard with ${count} widget${count === 1 ? '' : 's'}, built with HiBeam.`
     : 'A live dashboard built with HiBeam.';

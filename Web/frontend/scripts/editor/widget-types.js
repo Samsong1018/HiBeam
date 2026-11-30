@@ -86,7 +86,7 @@ export const WIDGET_TYPES = {
     min: { w: 6, h: 4 },
     maxBindings: 1,
     bindingFields: [],
-    defaults: { title: 'Table', bindings: [], columns: [], limit: 50, refresh: 0, quietAfter: 0, quietField: '' },
+    defaults: { title: 'Table', bindings: [], columns: [], columnFormats: [], limit: 50, refresh: 0, quietAfter: 0, quietField: '' },
   },
   text: {
     label: 'Text box',

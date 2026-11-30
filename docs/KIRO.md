@@ -24,15 +24,16 @@ Most of what's in `.kiro/` is there because something broke first. This page lis
 |---|---|---|
 | `auth-account-endpoints` | Kiro's requirements-first spec workflow (`.config.kiro`), Nov 14 (`4ed7791`, "first run with kiro AI added backend auth"). Kiro ran each property test as part of its task and recorded the result in `tasks.meta.json`. | 22, of which 13 have their own test file |
 | `dashboard-generator` | Kiro's requirements-first spec workflow (`.config.kiro`), Nov 23 (`31d31a6`). | 11 |
+| `push-source` | Kiro's spec workflow. Kiro built the whole feature from it. It's live on hibeam.somab.dev. | 4 |
 | `app2-monthly-import` | Written after our Kiro credits ran low, in the same requirements → design → tasks format (see below). | 5 |
 
 ## Kiro CLI and IDE
 
 What the repo shows:
-- **CLI first.** `c087ea0` (Nov 13) added `.kiro/steering` "for kiro-cli", before any backend code existed.
+- **CLI briefly.** `c087ea0` (Nov 13) added `.kiro/steering` "for kiro-cli", before any backend code existed. We couldn't get the CLI working, so everything after that was done in the IDE.
 - **Spec workflow.** `4ed7791` (Nov 14) brought in the auth spec, and Kiro built the auth backend task by task from it. `tasks.meta.json` holds its PBT run results for each task.
 - **Hooks, agents and the skill** landed together in `48dd28c` (Nov 23), each one tied to an incident in the ledger above.
-- **MCP.** `6fc762c` (Nov 23) registered `mcp/hibeam-server.mjs` in `.kiro/settings/mcp.json`. Both app boards were built through it, one prompt each. Kiro couldn't see the rendered board then, so the last step of each build was us handing it a screenshot to fix from. `screenshot_dashboard` (Nov 25) closes that loop: headless Chromium renders `/view/<id>` with the real client code and returns the PNG.
+- **MCP.** `6fc762c` (Nov 23) registered `mcp/hibeam-server.mjs` in `.kiro/settings/mcp.json`. Both app boards were built through it: one prompt to build each, then one round of fixes. Kiro couldn't see the rendered board then, so the last step of each build was us handing it a screenshot to fix from. `screenshot_dashboard` (Nov 25) closes that loop: headless Chromium renders `/view/<id>` with the real client code and returns the PNG.
 
 ## Powers
 

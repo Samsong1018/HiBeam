@@ -36,6 +36,7 @@ The `screenshot_dashboard` tool opens your board in a headless browser on your o
 ## Who else sees it
 
 - **Public boards:** anyone with the link can see a board you make public. That includes the data its widgets show. Boards are private until you share them.
+- **Board logos:** if a board owner sets a logo for the branded public view, a visitor's browser loads it from the host the owner chose, and that host sees the visitor's IP address. We don't fetch or store the image.
 - **Email:** account emails (password reset, email change) are sent through [Resend](https://resend.com). Resend receives your email address and the message.
 - **Hosting:** the site runs on a server we manage. The web server may keep standard request logs (IP address, time, and the page requested) for troubleshooting.
 

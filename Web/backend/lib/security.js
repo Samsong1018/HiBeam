@@ -12,7 +12,16 @@ const TOO_MANY = 'Too many requests, try again later';
   'unsafe-inline' because gridstack and Chart.js set element styles at runtime. Avatars are shown
   from blob: URLs. Everything else is same-origin except the two CDNs the pages load from.
 */
+// Board logos and favicons are https: images chosen by the board owner, shown on the view
+// and edit pages only. Every other response keeps the strict img-src.
+const LOGO_PAGE_RE = /^\/(view|edit)\//;
 function SecurityHeaders()
+{
+  const tmpStrict = BuildHelmet(["'self'", 'data:', 'blob:']);
+  const tmpLogoPages = BuildHelmet(["'self'", 'data:', 'blob:', 'https:']);
+  return (pReq, pRes, pNext) => (LOGO_PAGE_RE.test(pReq.path) ? tmpLogoPages : tmpStrict)(pReq, pRes, pNext);
+}
+function BuildHelmet(pImgSrc)
 {
   const tmpProduction = process.env.NODE_ENV === 'production';
   return helmet({
@@ -23,7 +32,7 @@ function SecurityHeaders()
         scriptSrc: ["'self'", 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: pImgSrc,
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameSrc: ["'none'"],

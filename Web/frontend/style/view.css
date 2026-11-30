@@ -290,3 +290,36 @@ body.page-view main.viewer {
   pointer-events: none;
   opacity: 0.7;
 }
+/* ============================================================
+   BRANDED PUBLIC VIEW
+   First-paint guard: the server marks a branded board's body, so a visitor never
+   sees HiBeam chrome flash. view/main.js then removes the nodes, or the class for the owner.
+   ============================================================ */
+.is-branded .site-header,
+.is-branded .site-footer { display: none; }
+.is-branded .view-head { grid-template-columns: minmax(0, 1fr) auto; }
+.is-branded .view-back,
+.is-branded .view-heading .eyebrow { display: none; }
+.brand-logo {
+  justify-self: start;
+  max-width: min(14rem, 100%);
+  max-height: 3.5rem;
+  object-fit: contain;
+}
+.preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: 0.5rem var(--space-md);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-accent);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.preview-bar .btn { padding: 0.3rem 0.7rem; font-size: var(--text-xs); text-decoration: none; }

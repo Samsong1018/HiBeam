@@ -2,57 +2,44 @@
 
 > **Kiroween Hackathon 2026 · Skeleton Crew** · **Live:** <https://hibeam.somab.dev>
 
+HiBeam is a self-hosted dashboard builder where **Kiro builds the board**. Point Kiro at your data (a REST API, a log, a spreadsheet, a database, a web page) and HiBeam's MCP server lets it connect the sources, read the real rows, lay out a board, screenshot the result and fix whatever reads badly. The board is saved as plain JSON, so you review it like code. Share it as a public link, or export it as a PNG or PDF.
+
+![The HiBeam viewer showing a sales dashboard with KPI tiles, a line chart, a pie chart, a bar chart and a table](docs/screenshots/viewer.png)
+
 ### Try it in two minutes
 
 No account needed. The demo gives you a private copy of both app boards and their sources, deleted after 24 hours.
 
 1. Open <https://hibeam.somab.dev> and click **Open the demo**.
-2. Open **Homelab Ops** (APP1). It's live: the numbers refresh every 30 seconds, and the CPU/memory tiles turn amber or red past their limits.
-3. Go back and click **New dashboard**, then **Generate a draft**. It reads the rows of the sources it ticks (a log and two spreadsheets) and lays out a board. Click any widget to see what it's bound to.
+2. Open **Homelab Ops** (APP1). It refreshes every 30 seconds, and the CPU and memory tiles turn amber or red past their limits. The numbers are simulated, and so is its access log, which goes through the same nginx parser real logs use.
+3. Go back, click **New dashboard**, then **Generate a draft**. It reads the rows of the sources you tick and lays out a board. Click any widget to see what it's bound to.
 4. Open **Monthly Money Report** (APP2), click **Export**, and download it as a PDF.
-5. On either board, click **Share** to turn on a public link and open it in a private window.
+5. On either board, click **Share** to turn on a public link, and open it in a private window.
 
-To see the agent side (Kiro building a board through the MCP server), see [MCP](#mcp) below.
+To watch Kiro build a board, see [MCP](#mcp) below.
 
-**You don't build the board. The agent does.** Point Kiro at your data and HiBeam's MCP server lets it connect the sources, read the real rows, and draft a board. HiBeam's rule-based generator gives a reason for every widget ("`cpuPct` is a rate, so show the latest value, never a sum"). Then it screenshots the rendered board itself and fixes what reads badly. The board it saves is plain JSON you can review like code. Both applications in this repo were built that way, one prompt each.
+## The Skeleton Crew idea
 
-Underneath is an ordinary dashboard tool you can also drive by hand: accounts, nine source types, a drag-and-drop editor, a read-only viewer, public links, and PNG/PDF export. Two very different applications are built on top of it, in [`APP1/`](APP1/) and [`APP2/`](APP2/), with no changes to the skeleton.
+`Web/` is the skeleton. `APP1/` and `APP2/` are two different applications built on it, and **neither changes a line of `Web/`**. When an app needed something the skeleton couldn't do, it went into `Web/` as a general option any board can use (a KPI threshold, not "the CPU tile turns red"), and the app switched it on from its template. The rule is written into our steering (`product.md`), so Kiro follows it too.
 
-**Who it's for:** anyone whose numbers live somewhere awkward and who wants them on one page without building a BI stack. That might be a developer watching their own server, someone in an office turning a weekly spreadsheet into a report, or someone tracking their own budget. If your data comes from an API, a database, a log, a web page or a spreadsheet, you can put it on a board, share a link to it, or export it as a PDF.
+| | [APP1: Homelab Ops](APP1/) | [APP2: Monthly Money Report](APP2/) |
+|---|---|---|
+| For | Someone running their own server | Someone with a budget spreadsheet |
+| Data | REST and nginx log feeds from a small agent, pulled or pushed | One uploaded `.xlsx` workbook |
+| Updates | Every 30 seconds | When a new month is uploaded |
+| Shared as | A public status page | An exported PDF report |
 
-### Who uses it
+### Who it's for
 
 | | The homelabber | The spreadsheet keeper | The small-team dev |
 |---|---|---|---|
-| Has | A box at home or a cheap VPS running a few services, plus nginx logs | A budget or a weekly report in Excel that gets updated by hand | A handful of internal APIs and a MySQL database, and no one assigned to "dashboards" |
-| Wants | A page to glance at, and a status page to give friends when something's down | The same numbers as a clean page or a PDF every month, without learning a BI tool | One board the team can open, kept in the repo next to the code |
-| Uses | REST and log sources refreshing every 30s, CPU/disk thresholds, a public link, "gone quiet" when the agent stops reporting | One `.xlsx` upload, the generator for a first draft, PDF export | Kiro and the MCP server to draft the board, layouts exported as JSON and reviewed in PRs |
-| Built as | [APP1: Homelab Ops](APP1/) | [APP2: Monthly Money Report](APP2/) | This repo's own workflow (see [Built with Kiro](#built-with-kiro)) |
-
-### Why not Grafana or Metabase?
-
-They're both better tools than HiBeam at what they were built for. HiBeam is for the cases where they're more setup than the job needs.
-
-| | HiBeam | Grafana | Metabase |
-|---|---|---|---|
-| Built for | Small mixed data: an API, a log, a sheet, a web page | Time-series metrics and logs at scale | Asking questions of a SQL database |
-| To get started you need | Node and a MySQL/MariaDB database for HiBeam itself | A metrics store (Prometheus, InfluxDB, Loki...) or a plugin per source type | A database to query. CSV uploads also land in a database you connect |
-| REST / JSON | Built in | Through a plugin such as Infinity | No native connector |
-| Prometheus | Built in (PromQL) | Native, and far deeper | No |
-| Excel / CSV | Upload a file, or link a published Google Sheet | Through a plugin | CSV upload into a connected database |
-| Scrape a web page | Built in (CSS selector) | No | No |
-| First board | **Generate** reads the rows and lays one out, with a reason for each widget | You build each panel | X-rays suggest charts for a table |
-| An agent can build it | MCP server and a Kiro power, 18 tools | Possible through its HTTP API | Possible through its HTTP API |
-| Share | Public link, PNG, PDF, layout as JSON | Snapshots, public dashboards, PDF reporting in paid tiers | Public links, embedding, subscriptions |
-| Where it's stronger than HiBeam | | Alert routing, long retention, millions of points, a huge plugin ecosystem | Ad-hoc queries, joins, permissions for a whole company |
-
-If you already run Prometheus, use Grafana. If your company's data lives in a warehouse, use Metabase. If your numbers are in five different awkward places and you want one page by tonight, that's what HiBeam is for.
-
-![The HiBeam viewer showing a sales dashboard with KPI tiles, a line chart, a pie chart, a bar chart and a table](docs/screenshots/viewer.png)
+| Has | A box at home or a cheap VPS running a few services, plus nginx logs | A budget or weekly report in Excel that gets updated by hand | A few internal APIs and a MySQL database, and nobody assigned to "dashboards" |
+| Wants | A page to glance at, and a status page to give friends | The same numbers as a clean page or PDF every month, without learning a BI tool | One board the team can open, kept in the repo next to the code |
+| Built as | [APP1](APP1/) | [APP2](APP2/) | This repo's own workflow (see [Built with Kiro](#built-with-kiro)) |
 
 ---
 
-## Two applications, one skeleton
+## How the skeleton works
 
 ### The skeleton
 
@@ -65,7 +52,7 @@ If you already run Prometheus, use Grafana. If your company's data lives in a wa
 | Boards | A `dashboard.template.json` | The layout, with `{{placeholder}}` slots instead of source ids |
 | Automation | The REST API, or the MCP server in `mcp/` | Scripts or an agent that create sources, upload files and rewrite boards |
 
-The rule (it's in our steering, `product.md`): an app never changes `Web/`. Nothing in `Web/` knows APP1 or APP2 exist. When an app needed something new, like CPU going red past 85%, it went into the skeleton as a general option (KPI thresholds) and the app turned it on from its template.
+Nothing in `Web/` knows APP1 or APP2 exist. CPU going red past 85% is a general KPI threshold in the skeleton, switched on by APP1's template.
 
 So each app is the stuff that lives in its own folder. APP1 is a metrics agent, a systemd unit, nginx and Caddy configs, a setup script and a template. APP2 is a sample workbook, a template, and a monthly import pipeline with its own spec and property tests.
 
@@ -87,6 +74,27 @@ The two apps are for opposite kinds of user. Between them they cover the skeleto
 ![APP2 Monthly Money Report: spent, budgeted, net worth and debt tiles, budget-vs-actual bars, a spending donut, net worth and monthly spending charts, accounts and debts tables](docs/screenshots/app2-money-report.png)
 
 Kiro built both boards through HiBeam's own MCP server (see [MCP](#mcp) below), from the `dashboard.template.json` in each app folder. The whole story of how Kiro was used, with the incident behind each hook, is in [`docs/KIRO.md`](docs/KIRO.md).
+
+---
+
+## Why not Grafana or Metabase?
+
+They're both better tools than HiBeam at what they were built for. HiBeam is for the cases where they're more setup than the job needs.
+
+| | HiBeam | Grafana | Metabase |
+|---|---|---|---|
+| Built for | Small mixed data: an API, a log, a sheet, a web page | Time-series metrics and logs at scale | Asking questions of a SQL database |
+| To get started you need | Node and a MySQL/MariaDB database for HiBeam itself | A metrics store (Prometheus, InfluxDB, Loki...) or a plugin per source type | A database to query. CSV uploads also land in a database you connect |
+| REST / JSON | Built in | Through a plugin such as Infinity | No native connector |
+| Prometheus | Built in (PromQL) | Native, and far deeper | No |
+| Excel / CSV | Upload a file, or link a published Google Sheet | Through a plugin | CSV upload into a connected database |
+| Scrape a web page | Built in (CSS selector) | No | No |
+| First board | **Generate** reads the rows and lays one out, with a reason for each widget | You build each panel | X-rays suggest charts for a table |
+| An agent can build it | MCP server and a Kiro power, 18 tools | Possible through its HTTP API | Possible through its HTTP API |
+| Share | Public link, PNG, PDF, layout as JSON | Snapshots, public dashboards, PDF reporting in paid tiers | Public links, embedding, subscriptions |
+| Where it's stronger than HiBeam | | Alert routing, long retention, millions of points, a huge plugin ecosystem | Ad-hoc queries, joins, permissions for a whole company |
+
+If you already run Prometheus, use Grafana. If your company's data lives in a warehouse, use Metabase. If your numbers are in five different awkward places and you want one page by tonight, that's what HiBeam is for.
 
 ---
 
@@ -136,6 +144,7 @@ Drag-and-drop grid with **line, bar, pie, KPI, gauge, uptime strip, table, text,
 
 - **KPI alerts.** Set a warn and an alert threshold, and say whether higher is good or bad. Past a threshold the number turns amber or red and the card gets a flag. Optionally show the change since the previous row (net worth ▲ $950).
 - **Colours that mean something.** Values like `dead`/`alive`, `failed`/`active`, or HTTP 200/404/503 on a status field are coloured by meaning (ok, warn, danger) in charts and tables, not by palette order.
+- **Table number formats.** Per column: currency with a symbol (`$3,241.88`), percent (`22.9%`, not multiplied), fixed decimals, or a plain number with thousands separators. A column left on None, and any value that isn't a number, prints exactly as it came. The same text shows in the editor, the viewer, public links and PDF/PNG export.
 - **Tables never cut a row in half.** They show the rows that fit, plus a "+N more rows" button that switches to scrolling, so exports and screenshots stay clean.
 - **"Gone quiet" ghost widgets.** Pick a window (5 minutes to a month) and a timestamp column. When the newest row is older than that, the widget fades, its border goes dashed, and a little ghost says when the source last reported ("No new rows · last heard 14 min ago"). If a refresh fails outright, the widget keeps the last rows it had and says "Can't reach the source" instead of blanking. A dead agent reads as a dead agent, not a board full of zeros.
 - **States that say what's wrong.** Each widget has its own loading shimmer, a "Try again" button when a source fails, "No rows yet" when a source comes back empty, and `No "cpuPct" column` when a field it was bound to has disappeared.
@@ -145,6 +154,8 @@ Drag-and-drop grid with **line, bar, pie, KPI, gauge, uptime strip, table, text,
 
 ### Viewer and sharing
 A read-only view of any dashboard. Flip it public and anyone with the link can see it without an account. Only the owner can edit.
+
+**Branded public view.** In the board settings, turn on *Branded public view* to give the public link its own look: visitors see the board under your page title, with an optional logo and favicon from an `https://` URL, and without the HiBeam header, footer or Share, Export and Edit buttons. You keep the normal page when signed in, and **Preview branded view** shows you what visitors see (`?preview=branded`; **Exit preview** brings the controls back). It only applies once the board is public.
 
 ### Export
 From the view page, click **Export** and choose:
@@ -171,15 +182,16 @@ Sign up and log in, profile and avatar, email change with confirmation, password
 
 Everything Kiro uses lives in [`.kiro/`](.kiro/). Here's what's in there and what it did for us.
 
-Kiro built the core: the auth backend task by task from its spec, the dashboard generator from its spec, and both app boards through our MCP server. Near the end our Kiro credits ran low, so we finished the last features with Claude Code running inside the Kiro IDE. Our Kiro hooks kept running on everything it saved, so the guardrails we built for Kiro checked its work too. [`docs/KIRO.md`](docs/KIRO.md) lists exactly what was built which way.
+Kiro built the core: the auth backend task by task from its spec, the dashboard generator, push sources, and both app boards through our MCP server. We tried the Kiro CLI briefly, couldn't get it working, and used the IDE for everything else. Near the end our Kiro credits ran low, so we finished the last features with Claude Code running inside the Kiro IDE. Our Kiro hooks kept running on everything it saved, so the guardrails we built for Kiro checked its work too. [`docs/KIRO.md`](docs/KIRO.md) lists exactly what was built which way.
 
 ### Specs
 | Spec | What it covers | Status |
 |------|----------------|--------|
 | [`auth-account-endpoints`](.kiro/specs/auth-account-endpoints/) | Sign-up, login, sessions, lockout, account management, and the static-file allowlist. 18 requirements and 22 numbered correctness properties | Built. 13 of the properties have their own `tests/auth-p*.test.mjs` suite |
 | [`dashboard-generator`](.kiro/specs/dashboard-generator/) | A generator that looks at a source's rows, works out each field's type, and proposes a full dashboard layout | Built. 11 properties in `tests/generator-p*.test.mjs`, plus unit tests on the real APP1/APP2 data |
-| [`push-source`](.kiro/specs/push-source/) | Push sources: an ingest endpoint with a bearer token, hard limits, and an APP1 agent that pushes instead of being fetched | Built and tested. 4 properties in `tests/push-source-p*.test.mjs`. Not deployed yet: it needs a security review and the `003_push_sources.sql` migration first |
-| [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties in `tests/app2-import-p*.test.mjs`, plus a live run against HiBeam that ended in a PDF export |
+| [`push-source`](.kiro/specs/push-source/) | Push sources: an ingest endpoint with a bearer token, hard limits, and an APP1 agent that pushes instead of being fetched | Built and tested. 4 properties in `tests/push-source-p*.test.mjs`. Live on hibeam.somab.dev (migration `003_push_sources.sql` applied). Built by Kiro from the spec |
+| [`table-number-formats`](.kiro/specs/table-number-formats/) | A per-column number format for the table widget, a general skeleton option that APP2's template turns on | Built. 5 properties in `tests/table-format-p*.test.mjs` (unset is the identity, totality, order, faithful digits, normalization), plus unit tests on the real APP2 template |
+| [`app2-monthly-import`](.kiro/specs/app2-monthly-import/) | APP2's monthly pipeline: check the workbook, re-upload every sheet, and rewrite the month-specific widgets from the numbers with fixed rules | Built. 5 properties across `tests/app2-import-p1-determinism` (properties 1 and 3), `p2-overspend` (2) and `p4-apply` (4 and 5), plus a live run against HiBeam that ended in a PDF export |
 
 The auth spec is where property-based testing paid off. Each property in `design.md` maps to a `fast-check` test, and one of them found an input that crashed the error handler, which the hand-written unit tests had missed.
 
@@ -226,7 +238,7 @@ There's also a [`security-review`](.kiro/skills/security-review/SKILL.md) skill 
 | `generate_dashboard` | Draft a board from sources with the rule-based generator, and get a reason for every field (rate, level, flow, category, id). It's a preview unless you pass `create` |
 | `get_dashboard_data` `get_public_dashboard_data` `set_dashboard_visibility` `hibeam_status` | Read what a board is showing right now, and share it |
 
-This is how both applications were made. For each one, Kiro created and tested the sources. It previewed rows to get the real field names, then built the board from the app's template. We gave it a screenshot of the rendered board, and it called `update_dashboard` to fix what read badly. That step needed a person then. Now `screenshot_dashboard` does it: it opens the board's `/view` page in headless Chromium, lets the normal client code fetch the data and draw every widget, and hands Kiro the PNG plus a list of any widgets stuck on an error or empty state. Each board took one prompt, and its layout lives in the repo as JSON, where it gets reviewed like code.
+This is how both applications were made. For each one, Kiro created and tested the sources. It previewed rows to get the real field names, then built the board from the app's template. We gave it a screenshot of the rendered board, and it called `update_dashboard` to fix what read badly. That step needed a person then. Now `screenshot_dashboard` does it: it opens the board's `/view` page in headless Chromium, lets the normal client code fetch the data and draw every widget, and hands Kiro the PNG plus a list of any widgets stuck on an error or empty state. Each board took one prompt to build and one round of fixes, and its layout lives in the repo as JSON, where it gets reviewed like code.
 
 The same tools work on any dashboard, so you can also ask Kiro things like "what is my CPU board showing right now?"
 
@@ -349,7 +361,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database — they use in-memory fakes. There are 468 of them, and 77 checks are `fast-check` properties. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database — they use in-memory fakes. There are 468 of them, and 78 `fast-check` property assertions across 43 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 

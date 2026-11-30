@@ -58,6 +58,12 @@ export function CreateClient(pEnv = process.env)
 
     return {
         baseUrl: tmpBase,
+        // what a browser needs to open the board as this user
+        session: async () =>
+        {
+            if (!tmpCookie) await Login();
+            return { baseUrl: tmpBase, cookie: tmpCookie };
+        },
         get: (pPath) => Send('GET', pPath),
         post: (pPath, pBody) => Send('POST', pPath, pBody ?? {}),
         patch: (pPath, pBody) => Send('PATCH', pPath, pBody),

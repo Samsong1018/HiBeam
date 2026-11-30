@@ -563,12 +563,19 @@ const _definitionShape = {
     show_grid: z.boolean().optional().describe('Show grid lines in the editor, default true'),
     widgets: z.array(_widgetSchema).max(200).describe('Widgets on the grid'),
     theme: z.enum(['kiroween']).optional().describe('Board theme. "kiroween" shows the board in the Kiroween palette for every viewer; omit to follow each viewer\'s own light/dark setting'),
+    branding: z.object({
+        enabled: z.boolean().describe('Show the public link without HiBeam chrome'),
+        title: z.string().min(1).max(80).optional().describe('Page title; the board name when omitted'),
+        logoUrl: z.string().max(65536).optional().describe('Logo and favicon: an https:// URL or a PNG/JPEG/WebP/GIF base64 data: URI'),
+    }).strict().optional().describe('Branded public view. When enabled and the board is public, visitors see it without the HiBeam header, footer or buttons. The server validates the logo.'),
 };
 
-function BuildDefinition({ name, columns, show_grid: tmpShowGrid, widgets, theme })
+function BuildDefinition({ name, columns, show_grid: tmpShowGrid, widgets, theme, branding })
 {
     const tmpDef = { name, grid: { columns: columns || 48, showGrid: tmpShowGrid !== false }, widgets };
-    return theme ? { ...tmpDef, theme } : tmpDef;
+    if (theme) tmpDef.theme = theme;
+    if (branding) tmpDef.branding = branding;
+    return tmpDef;
 }
 
 _server.tool(

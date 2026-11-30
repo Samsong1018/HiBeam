@@ -106,6 +106,8 @@
   white-space: nowrap;
 }
 .widget-table td { padding: 0.3rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); white-space: nowrap; }
+/* a column with a number format lines its figures up on the right */
+.widget-table th.is-num, .widget-table td.is-num { text-align: right; }
 
 /* Text + label */
 .widget-text { white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; line-height: 1.55; }

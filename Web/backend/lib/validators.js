@@ -242,6 +242,26 @@ const widgetSchema = z.object({
   config: z.object({ bindings: z.array(bindingSchema).max(6).optional() }).passthrough(),
 }).strict();
 
+// ---- board branding (branded public view) ----
+const LOGO_URL_MAX = 2048;
+const LOGO_DATA_MAX = 65536;
+const LOGO_DATA_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+const LOGO_BAD_CHARS_RE = /[\s\u0000-\u001f\u007f]/;
+// An https: URL (no credentials, with a host) or a raster data: URI. Pure; never fetches.
+function IsValidLogoUrl(pValue)
+{
+  if (typeof pValue !== 'string') return false;
+  if (pValue.startsWith('data:')) return pValue.length <= LOGO_DATA_MAX && LOGO_DATA_RE.test(pValue);
+  if (pValue.length === 0 || pValue.length > LOGO_URL_MAX || LOGO_BAD_CHARS_RE.test(pValue)) return false;
+  let tmpUrl;
+  try { tmpUrl = new URL(pValue); } catch (tmpErr) { return false; }
+  return tmpUrl.protocol === 'https:' && tmpUrl.hostname !== '' && tmpUrl.username === '' && tmpUrl.password === '';
+}
+const brandingSchema = z.object({
+  enabled: z.boolean(),
+  title: z.string().trim().min(1).max(80).optional(),
+  logoUrl: z.string().refine(IsValidLogoUrl, { message: 'Use an https:// image URL or a PNG, JPEG, WebP or GIF data: URI' }).optional(),
+}).strict();
 const dashboardSchema = z.object({
   name: z.string().min(1).max(120),
   grid: z.object({
@@ -251,6 +271,8 @@ const dashboardSchema = z.object({
   widgets: z.array(widgetSchema).max(200),
   // optional board theme; absent = follow each viewer's own light/dark setting
   theme: z.enum(BOARD_THEMES).optional(),
+  // optional branded public view; lives in the definition JSON like theme
+  branding: brandingSchema.optional(),
 }).strict();
 
 function validateDashboardDefinition(def) {
@@ -298,5 +320,6 @@ module.exports = {
   PUSH_RESERVED_COLUMN,
   isValidId,
   validateDashboardDefinition,
+  IsValidLogoUrl,
   collectSourceIds,
 };

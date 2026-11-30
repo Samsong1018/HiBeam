@@ -16,6 +16,7 @@ import { readingOrder, placement, cellSize, updatedLabel } from './layout.js';
 import { createPublicRegistry } from './public-registry.js';
 import { WireExportButton } from './export.js';
 import { toTemplate } from '../editor/template.js';
+import { brandingMode } from './branding.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -27,6 +28,7 @@ const els = {
   share: $('#share-btn'),
   export: $('#export-btn'),
   edit: $('#edit-link'),
+  actions: $('.view-actions'),
   board: $('#board'),
   dialog: $('#share-dialog'),
   switchRow: $('#share-switch-row'),
@@ -259,6 +261,38 @@ function showSignedOutNav() {
   document.querySelector('.view-back')?.remove();
 }
 
+// ------------------------------------------------------------
+// Branded public view
+// ------------------------------------------------------------
+// Non-owners get the board without HiBeam chrome. The nodes are removed, not hidden,
+// so the controls are absent even if the stylesheet fails to load.
+function applyBranding(mode, boardName, previewHref) {
+  document.body.classList.toggle('is-branded', mode.branded);
+  if (mode.branded) {
+    ['.site-header', '.site-footer', '.view-back', '.view-heading .eyebrow', '#visibility-pill',
+      '#share-btn', '#export-btn', '#edit-link', '#share-dialog'].forEach((sel) => document.querySelector(sel)?.remove());
+    const title = mode.title || boardName;
+    document.title = title;
+    els.title.textContent = title;
+    if (mode.logoUrl) {
+      els.title.before(h('img', { class: 'brand-logo', src: mode.logoUrl, alt: title, referrerpolicy: 'no-referrer' }));
+      document.querySelectorAll('link[rel~="icon"]').forEach((link) => link.remove());
+      const icon = document.createElement('link');
+      icon.rel = 'icon';
+      icon.referrerPolicy = 'no-referrer';
+      icon.href = mode.logoUrl;
+      document.head.append(icon);
+    }
+  }
+  if (mode.showPreviewToggle) {
+    els.actions.prepend(h('a', { class: 'btn btn-ghost', id: 'preview-link', href: previewHref(true) }, 'Preview branded view'));
+  }
+  if (mode.showPreviewBar) {
+    document.body.prepend(h('div', { class: 'preview-bar', role: 'region', 'aria-label': 'Preview' },
+      h('span', {}, 'Previewing the branded view. This is what visitors see.'),
+      h('a', { class: 'btn btn-ghost btn-sm', href: previewHref(false) }, 'Exit preview')));
+  }
+}
 // /view/<id> -> '<id>'; anything else -> null. A malformed escape gives '' (fails ID_RE).
 function idFromPath() {
   const segment = window.location.pathname.split('/')[2];
@@ -285,7 +319,13 @@ async function boot() {
     return;
   }
   const { raw, registry, signedIn } = loaded;
-  if (!signedIn) showSignedOutNav();
+  const params = new URLSearchParams(window.location.search);
+  const mode = brandingMode({
+    branding: (raw?.definition ?? raw)?.branding,
+    isOwner: raw?.isOwner === true,
+    preview: params.get('preview') === 'branded',
+  });
+  if (!signedIn && !mode.branded) showSignedOutNav();
 
   // backend returns { id, definition, updatedAt }; a bare definition is accepted too
   const dash = normalizeDashboard(raw?.definition ?? raw);
