@@ -26,7 +26,7 @@ The side-by-side comparison of the two apps is in the [root README](../README.md
 |------|------------|
 | `John_Doe_finance.xlsx` | Sample workbook. John Doe is made up, and so is every number |
 | `dashboard.template.json` | The board layout. `{{budget}}` and the other placeholders are replaced by source ids |
-| `import/` | The monthly import: `monthly-import.mjs` (the command), `report.mjs` (the rules, pure and tested), `workbook.mjs`, `hibeam-client.mjs` |
+| `import/` | The monthly import: `monthly-import.mjs` (the command), `report.mjs` (the rules, pure and tested), `workbook.mjs`. It talks to HiBeam through the shared client in [`sdk/`](../sdk/) |
 
 ## The workbook
 

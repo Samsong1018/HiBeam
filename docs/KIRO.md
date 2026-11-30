@@ -46,8 +46,10 @@ We installed kiro-cli 3.7.1 and ran it with `kiro-cli chat --no-interactive`. Wh
 
 - **Hooks.** Headless runs default to the v2 engine, which ignores `.kiro/hooks`. A `git stash list` ran unguarded. With `--v3` the same hook files are used, and `guard-tool-use` blocked it ("Blocked by .kiro/hooks/guard-tool-use").
 - **Steering.** The v3 CLI loaded the always-on steering (`product`, `structure`, `tech`) and left the `fileMatch` docs out until needed.
-- **MCP.** It used the `hibeam` server from `.kiro/settings/mcp.json`. Tools still need explicit approval (`--trust-tools`) because `autoApprove` is empty.
+- **MCP.** It used the `hibeam` server from `.kiro/settings/mcp.json`. The ten read-only tools are in `autoApprove` and run without a prompt. Anything that writes still needs explicit approval (`--trust-tools`), and so does `generate_dashboard`, because it saves a board when `create` is true.
 - **What it did.** Kiro turned on branding for the live Homelab Ops board, found that `applyBranding()` was never called and fixed it (with `tests/branded-public-view-boot.test.mjs`), and ran four read-only review passes of the project.
+- **Evidence.** The guard run is captured in [`docs/evidence/guard-hook-headless.txt`](evidence/guard-hook-headless.txt).
+- **Review agents from the CLI.** `npm run review -- <security|frontend|submission> [git range]` (`tools/kiro-review.mjs`) runs one of the custom agents through `kiro-cli chat --v3 --no-interactive` with read-only trust (`fs_read`, `grep`, `glob`). The agent's instructions are read from the existing `.kiro/agents/*.md`, so there is no second copy.
 
 ## After the hackathon credits arrived (Nov 29)
 
@@ -59,7 +61,19 @@ Our own Kiro credits ran low partway through, and we worked with Claude Code unt
 - **Board fixes through MCP.** Kiro looked at both live boards with `screenshot_dashboard` and fixed what read badly: Budget drawn as a line over the Actual bars, a spend warning at the budget amount instead of under it, and status codes sorted by count. It checked each change with another screenshot, then copied every change into both templates.
 - **Two new ledger rows (#12 and #13 above):** the `git stash` guard and the demo branding check.
 
-Each spec went through the same hooks as the earlier ones: `spec-consistency` on the requirements, `verify-after-task` after every task, and `api-contract-sync` when a route changed. The suite went from 468 tests to 552.
+Each spec went through the same hooks as the earlier ones: `spec-consistency` on the requirements, `verify-after-task` after every task, and `api-contract-sync` when a route changed. The suite went from 468 tests to 552 over these three specs, and to 617 after the second CLI round below.
+
+### Second CLI round (Nov 29)
+
+We ran five headless `kiro-cli --v3` sessions in parallel. Each was limited to its own file list. We then ran this final pass to make the checks green and bring the docs in line. What each session built:
+
+- **Registry.** Backend source types are a registry in `Web/backend/lib/connectors/` (one `type-<name>.js` descriptor and one `Register` line per type). `tests/source-registry.test.mjs` checks the editor, generator and MCP lists against it.
+- **Shared client and currency rule.** `sdk/hibeam-client.mjs` replaced the two copies in `APP1/setup` and `APP2/import`. The generator now treats `€ £ ¥ ₹` and the codes USD, EUR, GBP, JPY, INR, CAD and AUD as money, not just `$`.
+- **Hooks, review and MCP approval.** Two new hooks (`skeleton-boundary-on-save`, `property-test-nudge`), `npm run review`, and `autoApprove` for the ten read-only MCP tools.
+- **Docker compose and seed.** `docker-compose.yml`, a `Dockerfile` and `tools/seed-local.mjs` to run HiBeam locally with the two app boards. It was written and unit-tested but not run here, because this environment has no Docker daemon.
+- **First-look polish.** The login demo shows an "unavailable" message if `/api/demo` fails, the demo card comes first on narrow screens, and the board view wraps its buttons and no longer overflows sideways on phones.
+
+The final pass fixed `tools/check-syntax.mjs` so it skips tracked files that were deleted on disk, added the `review` script, rebuilt the power bundle and updated these docs. `skeleton-boundary-on-save` came from a review finding that the skeleton rule was only steering text. We didn't add ledger rows, because none of the reports describes a concrete incident behind the new hooks.
 
 ## Powers
 
@@ -68,7 +82,7 @@ Each spec went through the same hooks as the earlier ones: `spec-consistency` on
 
 ## Other AI tools we used
 
-Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low partway through, Claude Code did the work until the hackathon credits arrived. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (552 tests) as the rest of the code. These were built that way:
+Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low partway through, Claude Code did the work until the hackathon credits arrived. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (617 tests) as the rest of the code. These were built that way:
 - The steering rebuild (#10) and the `app2-monthly-import` spec and code (#11)
 - KPI thresholds and change since the previous row, semantic status colours, tables that show only whole rows, and the Kiroween theme
 - The `generate_dashboard` MCP tool, which explains each widget the generator chose

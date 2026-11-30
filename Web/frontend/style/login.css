@@ -226,6 +226,10 @@
   .pitch-shot img { transform: none; }
   .auth { grid-template-columns: minmax(0, 1fr); max-width: 420px; gap: var(--space-lg); }
   .entry-chart { position: static; order: 1; }
+  /* the demo card comes before the pitch: the forms column dissolves into the grid so the card
+     can be ordered on its own. Other children stay at order 0, after the pitch. */
+  .auth-forms { display: contents; }
+  .demo-entry { order: -3; margin-bottom: 0; }
   .entry-chart-plot { --plot-h: 90px; }
 }
 

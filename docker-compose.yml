@@ -1,0 +1,144 @@
+# HiBeam on your own machine, one command:   docker compose up --build
+# Then open http://localhost:8000/login and press the demo button.
+#
+# LOCAL USE ONLY. The database password below is a throwaway for a database that is not published to
+# your network, and the app is published on 127.0.0.1 only. Do not reuse this file for a real deployment.
+#
+# What starts:
+#   db      MySQL 8, loads Web/backend/db/schema.sql the first time it starts
+#   app     the HiBeam server (port 8000)
+#   seed    runs once after the app is healthy: makes the "showcase" account, the Monthly Money Report
+#           board (from APP2's workbook) and the Homelab Ops board (from APP1's template), both public
+#   agent-* APP1's agent in demo mode, one per dataset, pushing simulated readings to the app
+#
+# Why push: HiBeam refuses to fetch from private or loopback addresses (its SSRF guard), so it can't
+# pull from another container. The agents share the app's network namespace instead and push to
+# http://localhost:8000, which the agent allows without TLS.
+#
+# Start over (deletes the database and the generated secrets):   docker compose down -v
+# Another port:                                                  HIBEAM_PORT=8080 docker compose up --build
+
+name: hibeam
+
+# one image for app, seed and agents; each service lists it so a plain `up --build` builds it first
+x-hibeam-image: &hibeam-image
+  build:
+    context: .
+  image: hibeam-local
+
+x-agent-env: &agent-env
+  AGENT_MODE: demo
+
+services:
+  db:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: hibeam-local-root
+      MYSQL_DATABASE: hibeam
+      MYSQL_USER: hibeam
+      MYSQL_PASSWORD: hibeam-local
+    volumes:
+      - db-data:/var/lib/mysql
+      # files here run once, when the data directory is empty
+      - ./Web/backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      # 127.0.0.1 (TCP) so it only passes once the real server is up, not the temporary init one
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    <<: *hibeam-image
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HIBEAM_PORT:-8000}:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: hibeam
+      DB_PASSWORD: hibeam-local
+      DB_NAME: hibeam
+      APP_BASE_URL: http://localhost:${HIBEAM_PORT:-8000}
+      # the login page shows its demo button when this account exists and has public boards
+      DEMO_SEED_USER: showcase
+    volumes:
+      - secrets:/data/secrets
+    # SOURCE_KEY_SECRET encrypts the stored source settings. Make one on first start and keep it in a
+    # volume, so it is never a value in this repo and survives restarts.
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -s /data/secrets/source-key ]; then
+          head -c 32 /dev/urandom | base64 > /data/secrets/source-key
+        fi
+        export SOURCE_KEY_SECRET="$$(cat /data/secrets/source-key)"
+        exec node Web/backend/server.js
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8000/api/demo').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  seed:
+    <<: *hibeam-image
+    restart: "no"
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      HIBEAM_BASE_URL: http://app:8000
+      PUBLIC_URL: http://localhost:${HIBEAM_PORT:-8000}
+      SEED_USERNAME: showcase
+      SEED_PRIVATE_DIR: /seed-private
+      SEED_PUSH_DIR: /seed-push
+    volumes:
+      - seed-private:/seed-private
+      - seed-push:/seed-push
+    command: ["node", "tools/seed-local.mjs"]
+
+  # Each agent pushes one dataset (one push source, one token), then does nothing else.
+  agent-metrics: &agent
+    <<: *hibeam-image
+    restart: unless-stopped
+    network_mode: "service:app"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      <<: *agent-env
+      DATASET: metrics
+    volumes:
+      - seed-push:/seed-push:ro
+    # the token goes in through the environment, never as an argument (the agent refuses that)
+    command:
+      - sh
+      - -c
+      - |
+        export HIBEAM_PUSH_TOKEN="$$(cat /seed-push/$$DATASET.token)"
+        exec node APP1/agent/agent.mjs --push "http://localhost:8000/api/ingest/$$(cat /seed-push/$$DATASET.id)" --dataset "$$DATASET" --interval 30
+
+  agent-history:
+    <<: *agent
+    environment:
+      <<: *agent-env
+      DATASET: history
+
+  agent-services:
+    <<: *agent
+    environment:
+      <<: *agent-env
+      DATASET: services
+
+volumes:
+  db-data:
+  secrets:
+  seed-push:
+  seed-private:

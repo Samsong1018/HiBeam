@@ -26,6 +26,7 @@ This is the "technical user, live data" half of the Skeleton Crew pair. [APP2](.
 | `agent/simulate.mjs` | Demo mode: a made-up homelab whose numbers move, covered by `tests/app1-demo.test.mjs` |
 | `agent/.env.example` | Agent config |
 | `setup/setup.mjs` | One command from a running agent to a live board: sources, tests, board, optional public link |
+| `../sdk/hibeam-client.mjs` | The shared REST client that `setup.mjs` imports (login, session cookie, one retry on 401). It lives outside this folder because APP2 uses it too |
 | `setup/plan.mjs` | The pure part of setup (source settings, template filling), covered by `tests/app1-setup.test.mjs` |
 | `agent/push.mjs` | Push mode: argument parsing, the https rule and the POST, covered by `tests/app1-push.test.mjs` |
 | `deploy/hibeam-agent.service` | systemd unit, sandboxed and read-only |

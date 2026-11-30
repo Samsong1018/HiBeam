@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check the skeleton boundary on save",
+      "description": "The skeleton rule in product.md (apps never change Web/, and Web/ never depends on APP1/ or APP2/) was only steering text. This runs tests/skeleton-boundary.test.mjs when a source file under Web/, APP1/ or APP2/ is saved, so a save that breaks the rule fails at once.",
+      "trigger": "PostFileSave",
+      "matcher": "^(Web|APP1|APP2)/.*\\.(js|mjs|html|css|json)$",
+      "action": { "type": "command", "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/skeleton-boundary.test.mjs" },
+      "timeout": 30
+    }
+  ]
+}

@@ -3,7 +3,7 @@ inclusion: manual
 ---
 # Building boards through MCP (pull in with #mcp)
 
-The `hibeam` MCP server (`mcp/hibeam-server.mjs`) logs in as a real HiBeam account. Every call waits for approval because `autoApprove` is empty.
+The `hibeam` MCP server (`mcp/hibeam-server.mjs`) logs in as a real HiBeam account. Ten tools that only read (`hibeam_status`, `list_sources`, `preview_source`, `test_source`, `list_dashboards`, `get_dashboard`, `get_dashboard_definition`, `get_dashboard_data`, `get_public_dashboard_data`, `screenshot_dashboard`) are in `autoApprove` because they can't change or delete anything, so looking at a board doesn't stop for a click. Every `create_*`, `update_*`, `upload_*`, `delete_*` and `set_dashboard_visibility` call still waits for approval, and so does `generate_dashboard`: it only previews by default, but the same tool saves a board when `create` is true, and approval is per tool, not per argument.
 
 ## The loop that built APP1 and APP2
 1. `list_sources` / `create_source` (+ `upload_source_file` for Excel), then `test_source`.

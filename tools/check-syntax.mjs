@@ -2,10 +2,11 @@
 // Catches the class of bug where one bad quote stops a whole page's script
 // from running (it happened to home.html once). Run: npm run check
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 const files = execFileSync('git', ['ls-files', '*.js', '*.mjs'], { encoding: 'utf8' })
   .split('\n')
-  .filter((f) => f && !f.startsWith('node_modules/'));
+  .filter((f) => f && !f.startsWith('node_modules/') && existsSync(f)); // skip files deleted but not yet committed
 
 const failures = [];
 for (const file of files) {

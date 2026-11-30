@@ -37052,7 +37052,16 @@ var IS_IDENTIFIER = (name) => /^id$/i.test(name) || /_id$/i.test(name) || /[a-z]
 var CODE_HINT = /(^|_)(status|code|level|type|kind|state)$|[a-z](Status|Code|Level|Type|Kind|State)$/i;
 var IS_RATE = (name) => /(pct|percent|%\)?)\s*$/i.test(name);
 var IS_TOTAL = (name) => /(total|count)\s*$/i.test(name);
-var IS_MONEY = (name) => name.includes("$");
+var CURRENCY_SYMBOLS = "$\u20AC\xA3\xA5\u20B9";
+var CURRENCY_CODES = { USD: "$", EUR: "\u20AC", GBP: "\xA3", JPY: "\xA5", INR: "\u20B9", CAD: "$", AUD: "$" };
+var CODE_SUFFIX = /(?:_|\(|\[)(USD|EUR|GBP|JPY|INR|CAD|AUD)[)\]]?\s*$/i;
+var CURRENCY_OF = (name) => {
+  const sym = [...name].find((c) => CURRENCY_SYMBOLS.includes(c));
+  if (sym) return sym;
+  const m = CODE_SUFFIX.exec(name);
+  return m ? CURRENCY_CODES[m[1].toUpperCase()] : null;
+};
+var IS_MONEY = (name) => CURRENCY_OF(name) !== null;
 var IS_STOCK = (name) => /(balance|worth|price|uptime|inventory|stock|temp)/i.test(name);
 var isPlainObject3 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var isPresent = (v) => v !== null && v !== void 0 && v !== "";
@@ -37153,7 +37162,7 @@ function widget(type, makeId, overrides) {
 }
 function kpiFormat(name) {
   if (IS_RATE(name)) return { suffix: "%", decimals: 1 };
-  if (IS_MONEY(name)) return { prefix: "$" };
+  if (IS_MONEY(name)) return { prefix: CURRENCY_OF(name) };
   return {};
 }
 function pickKpis(ctx) {

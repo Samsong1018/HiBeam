@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ReadWorkbook, CheckSheets } from './workbook.mjs';
 import { SHEETS, BuildReport, ApplyReport, PdfName } from './report.mjs';
-import { CreateClient } from './hibeam-client.mjs';
+import { CreateClient } from '../../sdk/hibeam-client.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = path.join(HERE, '../dashboard.template.json');

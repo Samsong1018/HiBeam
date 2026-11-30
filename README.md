@@ -21,8 +21,8 @@ Then try: **New dashboard**, then **Generate a draft**. It reads the rows of the
 ### How we used Kiro
 
 - **MCP server, 18 tools.** Kiro connects sources, reads real rows, builds the board, then calls `screenshot_dashboard` to look at it and fix what reads badly. [MCP and the loop](docs/KIRO.md#kiro-cli-and-ide)
-- **7 specs with property tests.** Correctness properties become `fast-check` tests, 98 property checks in all. [Specs](docs/KIRO.md#specs)
-- **6 hooks, each tied to an incident.** In the headless v3 CLI, the same `guard-tool-use` hook blocked a risky command. [The ledger](docs/KIRO.md#bug--guardrail-ledger)
+- **7 specs with property tests.** Correctness properties become `fast-check` tests, 99 property checks in all. [Specs](docs/KIRO.md#specs)
+- **8 hooks, most tied to an incident.** In the headless v3 CLI, the same `guard-tool-use` hook blocked a risky command, and [the captured run](docs/evidence/guard-hook-headless.txt) is in the repo. [The ledger](docs/KIRO.md#bug--guardrail-ledger)
 - **4 custom agents and a skill** for security review, frontend review, property tests and the submission audit. [Ledger rows 3 and 9](docs/KIRO.md#bug--guardrail-ledger)
 - **The HiBeam power**, the MCP server packaged to install in any workspace. [Powers](docs/KIRO.md#powers)
 
@@ -42,7 +42,7 @@ The apps are for two users: a homelabber who wants a status page for a box at ho
 
 | Extension point | Where | What an app adds there |
 |---|---|---|
-| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 9 source types at its own data. A new type is a connector file plus edits in four other places (see below) |
+| Sources | `Web/backend/lib/source-connector.js` and `connectors/` | Nothing, usually. An app points one of the 9 source types at its own data. A new type is a descriptor file and one `Register` line, plus three lists kept by hand (see below) |
 | Widgets | `Web/frontend/scripts/editor/widget-types.js` | Nothing, usually. A new widget is a registry entry plus a renderer |
 | Boards | A `dashboard.template.json` | The layout, with `{{placeholder}}` slots instead of source ids |
 | Automation | The REST API, or the MCP server in `mcp/` | Scripts or an agent that create sources, upload files and rewrite boards |
@@ -51,7 +51,7 @@ No code in `Web/` depends on or imports from the apps. The landing and home page
 
 So each app is the stuff that lives in its own folder. APP1 is a metrics agent, a systemd unit, nginx and Caddy configs, a setup script and a template. APP2 is a sample workbook, a template, and a monthly import pipeline with its own spec and property tests.
 
-Adding a source type touches five files: a parser in `Web/backend/lib/connectors/`, the dispatch in `source-connector.js`, the `SOURCE_TYPES` list in `validators.js`, the field list in `Web/frontend/scripts/editor/source-types.js`, and the `RICH_TYPES` ranking in `generator.js`. The MCP server keeps its own type list in `mcp/hibeam-server.mjs`. No schema change is needed, because `type` is a plain column.
+The backend source types are a registry in `Web/backend/lib/connectors/index.js`. To add one, write a `type-<name>.js` descriptor in that folder and add one `Register` line. `source-connector.js` and `validators.js` both read the registry, so neither needs an edit. Three places are still kept by hand: the editor's form in `Web/frontend/scripts/editor/source-types.js`, the `RICH_TYPES` rank in `generator.js`, and the `SOURCE_TYPES` list in `mcp/hibeam-server.mjs`. `tests/source-registry.test.mjs` fails if one of them is missing a registered type. No schema change is needed, because `type` is a plain column.
 
 ### The apps
 
@@ -166,7 +166,7 @@ Charts, KPIs, tables, and all widget styles are captured as they appear on scree
 **Import layout** on the dashboards page takes any `.template.json`: one you exported, or the ones in [`APP1/`](APP1/dashboard.template.json) and [`APP2/`](APP2/dashboard.template.json). HiBeam lists each placeholder with the widgets and fields it feeds, and picks your source when the names match. Slots you leave empty come in unbound, ready to connect in the editor. So you can rebuild either app's board without Kiro: connect the sources, import the template, done.
 
 ### Try it without an account
-The login page has an **Open the demo** button. One click makes a throwaway account holding copies of the showcase boards and the sources they read, and signs you in. Edit, export or share anything. The demo session ends when you close the browser, or when you click **Leave demo** on the banner. Demo accounts are deleted after 24 hours, can't be logged back in to, and never send email. The showcase account itself is never touched, and its source credentials stay encrypted on the server. Set `DEMO_SEED_USER` to the account whose **public** boards should be copied; without it the button doesn't appear.
+The login page has an **Open the demo** button. One click makes a throwaway account holding copies of the showcase boards and the sources they read, and signs you in. Edit, export or share anything. If the demo can't start, the login page says it is unavailable and points to sign-up. On narrow screens the demo card comes first. The demo session ends when you close the browser, or when you click **Leave demo** on the banner. Demo accounts are deleted after 24 hours, can't be logged back in to, and never send email. The showcase account itself is never touched, and its source credentials stay encrypted on the server. Set `DEMO_SEED_USER` to the account whose **public** boards should be copied; without it the button doesn't appear.
 
 ### Accounts
 Sign up and log in, profile and avatar, email change with confirmation, password reset, preferences, sign-out-everywhere, and account deletion.
@@ -217,12 +217,16 @@ Each doc loads only when it's relevant:
 | `api-contract-sync` | Saving a route file | Checks the browser code that calls the route still matches its request and response shapes |
 | `spec-consistency` | Saving a spec's `requirements.md` | Checks that `design.md` and `tasks.md` still cover every acceptance criterion |
 | `verify-after-task` | Finishing a spec task | Runs the syntax check and the full test suite and fixes what broke before the next task |
+| `skeleton-boundary-on-save` | Saving a `.js`, `.mjs`, `.html`, `.css` or `.json` file under `Web/`, `APP1/` or `APP2/` | Runs `tests/skeleton-boundary.test.mjs`. The skeleton rule (apps never change `Web/`, `Web/` never depends on the apps) was only steering text, so a save that broke it passed unnoticed |
+| `property-test-nudge` | Saving `generator.js`, `table-format.js` or `validators.js` | Asks an agent whether the change altered behaviour a property test covers, runs that property file if so, and writes a new property if the new behaviour has none. Only these three modules have property tests |
 
 ### Custom agents
 - **`security-reviewer`** checks a diff against the rules this codebase depends on: owner-scoped queries, SSRF guards, read-only SQL sources, the response envelope, no `innerHTML` with user data.
 - **`frontend-reviewer`** looks for the frontend bugs that have actually hit this project, plus accessibility, theming and branding.
 - **`pbt-writer`** writes `fast-check` property tests in the repo's style.
 - **`submission-checker`** audits the repo against the Skeleton Crew rules before submission.
+
+`npm run review -- <security|frontend|submission> [git range]` runs one of these agents headless through `kiro-cli chat --v3 --no-interactive` (`tools/kiro-review.mjs`). The agent's instructions are read from the existing `.kiro/agents/*.md`, so there is no second copy. Trust is limited to `fs_read`, `grep` and `glob`, so the run can't write a file. It needs kiro-cli installed.
 
 There's also a [`security-review`](.kiro/skills/security-review/SKILL.md) skill with the project's security checklist, which Kiro loads on its own when a change touches routes, connectors, auth or user input.
 
@@ -239,7 +243,7 @@ There's also a [`security-review`](.kiro/skills/security-review/SKILL.md) skill 
 
 Both app boards were made this way: Kiro created and tested the sources, previewed rows to get the real field names, then built the board from the app's template. `screenshot_dashboard` opens the board's `/view` page in headless Chromium, lets the normal client code draw every widget, and returns the PNG plus a list of widgets stuck on an error or empty state. Kiro fixes what reads badly with `update_dashboard`. Each board took one prompt and one round of fixes, and its layout lives in the repo as JSON. The same tools work on any dashboard, so you can also ask "what is my CPU board showing right now?"
 
-To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. With no account set, the server starts a 24-hour demo account instead, if the server you point it at has the demo turned on. `autoApprove` is left empty on purpose, so every tool call, including deletes and uploads, waits for your OK.
+To set it up, copy `mcp/.env.example` to `mcp/.env` and fill in a HiBeam account (a dedicated one is best), with HiBeam running. Kiro starts the server on its own. With no account set, the server starts a 24-hour demo account instead, if the server you point it at has the demo turned on. `.kiro/settings/mcp.json` auto-approves the ten tools that only read: `hibeam_status`, `list_sources`, `preview_source`, `test_source`, `list_dashboards`, `get_dashboard`, `get_dashboard_definition`, `get_dashboard_data`, `get_public_dashboard_data` and `screenshot_dashboard`. Creates, updates, uploads, deletes and visibility changes still wait for your OK. So does `generate_dashboard`: it previews by default, but the same tool saves a board when `create` is true, and approval is per tool, not per argument.
 
 ### Power
 
@@ -268,6 +272,24 @@ The folder is self-contained. `npm run build:power` bundles the server, the dash
 ---
 
 ## Getting started
+
+### Run it locally with Docker
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8000/login> and press **Open the demo**. The first start takes a minute. It loads the schema into a MySQL 8 container, starts HiBeam, then seeds a `showcase` account with two public boards: Monthly Money Report (from `APP2/John_Doe_finance.xlsx`) and Homelab Ops (from `APP1`'s template). Three agent containers run in demo mode and push simulated readings into Homelab Ops every 30 seconds. HiBeam's SSRF guard blocks fetching from another container, so they push to `http://localhost:8000` over the app's network instead.
+
+Two things to know:
+- The access-log widgets ("Responses by status code" and "Recent requests") stay empty locally, because the access log isn't a push dataset.
+- A demo copy of Homelab Ops starts without readings. The demo copies a source's connection details, but not a push source's stored readings or its token. The showcase board itself fills in as the agents push.
+
+Everything is local-only: the app listens on 127.0.0.1, the database isn't published, and the source-encryption key is generated into a volume. Use `HIBEAM_PORT=8080 docker compose up --build` for another port, and `docker compose down -v` to start clean.
+
+We wrote this setup and unit-tested the seed script and the file structure. We haven't run `docker compose up`, because the environment it was written in had no Docker daemon.
+
+The manual setup follows.
 
 ### 1. Install
 
@@ -358,7 +380,7 @@ Open <http://localhost:8000>.
 npm test
 ```
 
-Tests don't need a database — they use in-memory fakes. `npm test` runs 552 tests. 98 `fc.assert` property checks sit in 53 of the 88 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
+Tests don't need a database — they use in-memory fakes. `npm test` runs 617 tests. 99 `fc.assert` property checks sit in 54 of the 95 test files. 22 cover the APP1 agent and its setup script, including one that runs its simulated log through HiBeam's real nginx parser, and the APP2 import tests run against the real sample workbook.
 
 ---
 
@@ -375,7 +397,7 @@ Web/
     lib/
       routes/              auth · account · sources · dashboards · public-dashboards
       repos/               SQL queries, every one scoped to the owner's id
-      connectors/          Parsers for scrape, logs, spreadsheet, and SQL sources
+      connectors/          The source-type registry (index.js), one type-<name>.js per type, and the parsers
       source-connector.js  Fetches source data with SSRF protection
       validators.js        Input validation (zod)
   frontend/
@@ -389,7 +411,9 @@ Web/
 mcp/
   hibeam-server.mjs        MCP server that lets Kiro read and build sources and dashboards
 power-hibeam/              The MCP server bundled as a self-contained Kiro power, with its skill
+sdk/                       The shared HiBeam REST client the apps import (hibeam-client.mjs)
 tools/build-power.mjs      Rebuilds power-hibeam/server.mjs (npm run build:power)
+tools/kiro-review.mjs      Runs a review agent headless (npm run review)
 PRIVACY.md                 Privacy policy for the hosted site and the power
 tests/                     node:test suites
 .kiro/                     Specs, steering, hooks, agents, a skill, and the MCP config

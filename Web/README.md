@@ -12,7 +12,7 @@ Run it with `npm run serve` (needs `.env`, see `.env.example`). Check it with `n
 
 | To add | Touch these files |
 |---|---|
-| A source type | `backend/lib/source-connector.js` (add a handler to `HANDLERS`), `backend/lib/validators.js` (`SOURCE_TYPES`), `frontend/scripts/editor/source-types.js` (its form fields). Parsers for new formats go in `backend/lib/connectors/`. All outbound fetches stay in `source-connector.js`, where the SSRF guard is. |
+| A source type | `backend/lib/connectors/type-<name>.js` (a descriptor with a handler) and one `Register` line in `backend/lib/connectors/index.js`. `source-connector.js` and `validators.js` read that registry. Still by hand: `frontend/scripts/editor/source-types.js` (its form fields), the `RICH_TYPES` rank in `frontend/scripts/editor/generator.js`, and `SOURCE_TYPES` in `mcp/hibeam-server.mjs`. `tests/source-registry.test.mjs` fails if one is missing. Handlers fetch through the helpers in `source-connector.js`, where the SSRF guard is. |
 | A widget | `frontend/scripts/editor/widget-types.js` (size, bindings, defaults), `frontend/scripts/editor/widget-render.js` (draw it). The viewer imports the same two files, so it shows up in `/view/:id` too. |
 | A board template | A `dashboard.template.json`: a normal dashboard definition whose binding `sourceId`s are placeholders like `{{metrics}}`. Import it from the Dashboards page (`frontend/scripts/home/import.js`, mapping in `frontend/scripts/editor/template.js`). No skeleton file changes. |
 | Automation | The REST API under `/api/` (mounted in `backend/server.js`; handlers in `backend/lib/routes/`). Log in at `/api/auth/login`, keep the `sid` cookie. Push sources take a bearer token at `/api/ingest/:id` (`routes/ingest.js`). |
@@ -35,7 +35,7 @@ Optional, a fork can drop these:
 
 1. Make a folder next to `APP1/` and `APP2/`, for example `APP3/`. Don't edit `Web/`. If the app needs something the skeleton can't do, add it to `Web/` as a general feature first.
 2. Build a board in HiBeam and save its template from the viewer (`toTemplate` in `editor/template.js`), or write `APP3/dashboard.template.json` by hand. Use `{{name}}` placeholders for its sources.
-3. Write a script that logs in over the REST API, creates the sources, and imports or creates the board. Copy `hibeam-client.mjs` (login, keeps the `sid` cookie, retries once on 401). It reads `HIBEAM_BASE_URL`, `HIBEAM_USERNAME` and `HIBEAM_PASSWORD`.
+3. Write a script that logs in over the REST API, creates the sources, and imports or creates the board. Import the shared client, `sdk/hibeam-client.mjs` (login, keeps the `sid` cookie, retries once on 401). Don't copy it. It reads `HIBEAM_BASE_URL`, `HIBEAM_USERNAME` and `HIBEAM_PASSWORD`.
 4. Add an npm script in `package.json`, and a short README for the app.
 5. Run `npm test`. The boundary test fails if the app reaches into `Web/`.
 

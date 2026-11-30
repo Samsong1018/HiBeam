@@ -4,8 +4,23 @@
     "hibeam": {
       "type": "stdio",
       "command": "node",
-      "args": ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "${PLUGIN_ROOT}/server.mjs"],
-      "cwd": "${PLUGIN_ROOT}"
+      "args": [
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        "${PLUGIN_ROOT}/server.mjs"
+      ],
+      "cwd": "${PLUGIN_ROOT}",
+      "autoApprove": [
+        "list_sources",
+        "preview_source",
+        "test_source",
+        "list_dashboards",
+        "get_dashboard",
+        "get_dashboard_definition",
+        "get_dashboard_data",
+        "get_public_dashboard_data",
+        "hibeam_status",
+        "screenshot_dashboard"
+      ]
     }
   }
 }

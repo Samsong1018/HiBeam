@@ -6,14 +6,9 @@ const https = require('https');
 const net = require('net');
 const os = require('os');
 const { decryptKey } = require('./crypto-box');
-const { ScrapeRows, ScrapeError } = require('./connectors/scrape');
-const { ParseLogs } = require('./connectors/logs');
-const { SpreadsheetRows, SheetError, CsvTextRows } = require('./connectors/spreadsheet');
 const { FetchFollowing, HopError } = require('./connectors/redirects');
-const { BuildPromUrl, PromRows, PromError } = require('./connectors/prometheus');
-const { SqlRows, SqlError } = require('./connectors/sql');
 const { FlattenRow } = require('./connectors/flatten');
-const { PushRows } = require('./connectors/push');
+const registry = require('./connectors');
 const { SOURCE_MAX_ROWS } = require('./limits');
 
 const TIMEOUT_MS = 10000;
@@ -494,10 +489,11 @@ function ToRows(pData)
 }
 
 // Connector-specific errors (ScrapeError, SheetError, SqlError) carry a code; map it to a reason.
-function FromCode(pErr)
+function FromCode(pErr, pDescriptor)
 {
   if (pErr instanceof SourceError) return pErr;
-  if (pErr instanceof ScrapeError || pErr instanceof SheetError || pErr instanceof SqlError)
+  const tmpClasses = (pDescriptor && pDescriptor.errorClasses) || [];
+  if (tmpClasses.some((pClass) => pErr instanceof pClass))
   {
     return new SourceError(CODE_REASONS[pErr.code] || REASONS.unreachable);
   }
@@ -538,102 +534,46 @@ async function FetchFollowingText(pConfig, pAccept, pOpts, pSignal, pStatusCodes
   return tmpBody;
 }
 
-const HANDLERS = {
-  async rest(pSource, pConfig, pOpts, pSignal)
-  {
-    const tmpBody = await FetchText(pConfig, 'application/json', pOpts, pSignal);
-    let tmpData;
-    try
-    {
-      tmpData = JSON.parse(tmpBody);
-    }
-    catch (tmpErr)
-    {
-      throw new SourceError(REASONS.badResponse);
-    }
-    return ToRows(WalkPath(tmpData, pConfig.path));
-  },
-
-  async scrape(pSource, pConfig, pOpts, pSignal)
-  {
-    const tmpHtml = await FetchText(pConfig, 'text/html,application/xhtml+xml', pOpts, pSignal);
-    return ScrapeRows(tmpHtml, pConfig.selector, MAX_ROWS);
-  },
-
-  async logs(pSource, pConfig, pOpts, pSignal)
-  {
-    const tmpText = await FetchLogTail(pConfig, pOpts, pSignal);
-    const tmpResult = ParseLogs(tmpText, Str(pConfig.format) || 'json', MAX_ROWS);
-    if (tmpResult.rows.length === 0 && tmpResult.lines > 0) throw new SourceError(REASONS.noLogLines);
-    return tmpResult.rows;
-  },
-
-  async sql(pSource, pConfig, pOpts, pSignal)
-  {
-    return SqlRows(pConfig, {
-      resolveSafeAddress: (pUrl) => ResolveSafeAddress(pUrl, pOpts.resolve),
-      mysql: pOpts.mysql,
-      maxRows: MAX_ROWS,
-      timeoutMs: pOpts.timeoutMs,
-      signal: pSignal
-    });
-  },
-
-  async excel(pSource, pConfig, pOpts)
-  {
-    const tmpFile = await pOpts.loadFile(pSource);
-    return SpreadsheetRows(tmpFile, pConfig.sheet, MAX_ROWS);
-  },
-
-  // Rows the owner pushed to /api/ingest. Reads the stored snapshot only: no fetch, no DNS, no
-  // transport. A source nobody has pushed to yet is an empty result, not an error.
-  async push(pSource, pConfig, pOpts)
-  {
-    const tmpSnapshot = await pOpts.loadPush(pSource);
-    return PushRows(tmpSnapshot, MAX_ROWS);
-  },
-
-  // CSV by URL, e.g. a Google Sheets "Publish to web -> CSV" link (302s to googleusercontent).
-  // Parsed exactly like an uploaded .csv.
-  async csv(pSource, pConfig, pOpts, pSignal)
-  {
-    const tmpText = await FetchFollowingText(pConfig, 'text/csv, text/plain;q=0.9, */*;q=0.5', pOpts, pSignal, null);
-    if (/^\s*</.test(tmpText)) throw new SourceError(REASONS.notCsv); // an HTML sign-in or error page
-    return CsvTextRows(tmpText, MAX_ROWS);
-  },
-
-  // PromQL over /api/v1/query (instant) or /api/v1/query_range (1h / 6h / 24h).
-  async prometheus(pSource, pConfig, pOpts, pSignal)
-  {
-    try
-    {
-      const tmpUrl = BuildPromUrl(pConfig, Date.now(), MAX_ROWS);
-      const tmpBody = await FetchFollowingText({ url: tmpUrl, token: pConfig.token }, 'application/json', pOpts, pSignal,
-        { 400: 'promRejected', 422: 'promRejected' });
-      return PromRows(tmpBody, MAX_ROWS);
-    }
-    catch (tmpErr)
-    {
-      if (tmpErr instanceof PromError) throw new SourceError(CODE_REASONS[tmpErr.code] || REASONS.badResponse);
-      throw tmpErr;
-    }
-  }
-};
-HANDLERS.json = HANDLERS.rest;
+// What a connector's handler may use. Every outbound read goes through these, so the SSRF guard
+// (address vetting, pinned transport, redirect re-vetting, size cap) stays in this file.
+function BuildHelpers(pOpts)
+{
+  return {
+    fetchText: (pConfig, pAccept) => FetchText(pConfig, pAccept, pOpts, pOpts.signal),
+    fetchLogTail: (pConfig) => FetchLogTail(pConfig, pOpts, pOpts.signal),
+    fetchFollowingText: (pConfig, pAccept, pStatusCodes) =>
+      FetchFollowingText(pConfig, pAccept, pOpts, pOpts.signal, pStatusCodes),
+    resolveSafeAddress: (pUrl) => ResolveSafeAddress(pUrl, pOpts.resolve),
+    toRows: ToRows,
+    walkPath: WalkPath,
+    str: Str,
+    maxRows: MAX_ROWS,
+    fail: (pKey) => new SourceError(REASONS[pKey] || REASONS.unreachable),
+    failCode: (pCode, pFallbackKey) => new SourceError(CODE_REASONS[pCode] || REASONS[pFallbackKey] || REASONS.unreachable)
+  };
+}
 
 async function FetchRows(pSource, pOpts, pSignal)
 {
-  const tmpHandler = pSource && Object.prototype.hasOwnProperty.call(HANDLERS, pSource.type) ? HANDLERS[pSource.type] : null;
-  if (!tmpHandler) throw new SourceError(REASONS.unsupported);
+  const tmpDescriptor = registry.Get(pSource && pSource.type);
+  if (!tmpDescriptor) throw new SourceError(REASONS.unsupported);
   const tmpConfig = ReadConfig(pSource, pOpts.decrypt);
   try
   {
-    const tmpRows = await tmpHandler(pSource, tmpConfig, pOpts, pSignal);
+    const tmpOpts = { ...pOpts, signal: pSignal };
+    const tmpCtx = {
+      source: pSource,
+      config: tmpDescriptor.readConfig ? tmpDescriptor.readConfig(tmpConfig) : tmpConfig,
+      opts: tmpOpts,
+      signal: pSignal,
+      helpers: BuildHelpers(tmpOpts)
+    };
+    const tmpRows = await tmpDescriptor.handler(tmpCtx);
     return Array.isArray(tmpRows) ? tmpRows.slice(0, MAX_ROWS) : [];
   }
   catch (tmpErr)
   {
-    throw FromCode(tmpErr);
+    throw FromCode(tmpErr, tmpDescriptor);
   }
 }
 

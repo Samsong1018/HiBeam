@@ -220,6 +220,13 @@ body.page-view main.viewer {
 .view-fatal p:not(.eyebrow) { color: var(--color-text-muted); }
 .view-fatal .btn { margin-top: var(--space-xs); text-decoration: none; }
 
+/* tablet widths: four buttons beside the title squeeze it until a word breaks mid-letter,
+   so the buttons drop to their own row */
+@media (max-width: 1000px) {
+  .view-head { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .view-actions { grid-column: 1 / -1; flex-wrap: wrap; }
+}
+
 /* ============================================================
    SMALL SCREENS · stack widgets, keep their proportions
    ============================================================ */
@@ -227,8 +234,8 @@ body.page-view main.viewer {
   body.page-view main.viewer { padding-inline: var(--space-md); }
 
   .view-head { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .view-actions { grid-column: 1 / -1; }
-  .view-actions > * { flex: 1; }
+  .view-actions { grid-column: 1 / -1; flex-wrap: wrap; }
+  .view-actions > * { flex: 1 1 auto; white-space: nowrap; }
 
   .board { display: flex; flex-direction: column; gap: 6px; margin-inline: 0; }
   .board-item {
@@ -240,6 +247,12 @@ body.page-view main.viewer {
   .board-item[data-type="label"],
   .board-item[data-type="text"] { aspect-ratio: auto; min-height: 0; max-height: none; }
   .board-loading { height: 60vh; }
+
+  /* a KPI tile is one number: the board's proportions make it far taller than it needs to be
+     on a phone. The widget body is a size container, so it needs an explicit height. */
+  .board-item[data-type="kpi"] { aspect-ratio: auto; height: 150px; min-height: 0; }
+  /* long column titles wrap instead of being cut off at the tile edge */
+  .widget-table th { white-space: normal; vertical-align: bottom; }
 }
 
 /* ============================================================
