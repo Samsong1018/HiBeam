@@ -227,6 +227,16 @@ export async function EnsureAccount(pBaseUrl, pCreds, pFetch = globalThis.fetch)
     throw new Error(`Signup failed (HTTP ${tmpRes.status}). Is HiBeam up at ${pBaseUrl}?`);
 }
 
+// The money import prints "Board: <client base URL>/...", and inside Docker that is the container-internal
+// address. This returns a log function that shows the public address on that line instead.
+export function PublicBoardLog(pLog, pClientBase, pPublicUrl)
+{
+    const tmpPrefix = `Board: ${pClientBase.replace(/\/$/, '')}/`;
+    return (pText) => pLog(typeof pText === 'string' && pText.startsWith(tmpPrefix)
+        ? `Board: ${pPublicUrl.replace(/\/$/, '')}/${pText.slice(tmpPrefix.length)}`
+        : pText);
+}
+
 // ------------------------------------------------------------
 // Files and the command line
 // ------------------------------------------------------------
@@ -288,7 +298,7 @@ async function Main()
             const tmpStateDir = path.resolve(tmpEnv.SEED_PRIVATE_DIR || '.seed-private');
             await fs.mkdir(tmpStateDir, { recursive: true });
             const tmpRun = await RunImport([WORKBOOK, '--setup', '--state', path.join(tmpStateDir, 'money-state.json')],
-                { createClient: () => pClient, log: (pText) => process.stdout.write(`  ${pText}\n`), hints: false });
+                { createClient: () => pClient, log: PublicBoardLog((pText) => process.stdout.write(`  ${pText}\n`), tmpBase, tmpPublic), hints: false });
             return { dashboardId: tmpRun.state.dashboardId };
         },
         publicUrl: tmpPublic,

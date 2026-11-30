@@ -19,7 +19,8 @@
         "get_dashboard_data",
         "get_public_dashboard_data",
         "hibeam_status",
-        "screenshot_dashboard"
+        "screenshot_dashboard",
+        "lint_dashboard"
       ]
     }
   }

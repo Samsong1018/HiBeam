@@ -1,14 +1,14 @@
 {
   "name": "Monthly Money Report",
-  "grid": { "columns": 48, "showGrid": true },
+  "grid": { "columns": 48, "showGrid": false },
   "widgets": [
     { "id": "w_title", "type": "label", "x": 0, "y": 0, "w": 32, "h": 3, "config": { "text": "John Doe · November 2026", "size": "md", "align": "left", "muted": false } },
     { "id": "w_sub", "type": "label", "x": 32, "y": 0, "w": 16, "h": 3, "config": { "text": "from one spreadsheet, no code", "size": "sm", "align": "right", "muted": true } },
 
-    { "id": "w_spent", "type": "kpi", "x": 0, "y": 3, "w": 12, "h": 6, "config": { "title": "Spent this month", "warnAt": 3400, "higherIs": "bad", "color": "c1", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "yField": "Actual ($)", "agg": "sum" }] } },
-    { "id": "w_budget", "type": "kpi", "x": 12, "y": 3, "w": 12, "h": 6, "config": { "title": "Budgeted", "color": "c2", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "yField": "Budget ($)", "agg": "sum" }] } },
-    { "id": "w_networth", "type": "kpi", "x": 24, "y": 3, "w": 12, "h": 6, "config": { "title": "Net worth", "showDelta": true, "higherIs": "good", "color": "c3", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{networth}}", "yField": "Net Worth ($)", "agg": "last" }] } },
-    { "id": "w_debt", "type": "kpi", "x": 36, "y": 3, "w": 12, "h": 6, "config": { "title": "Total debt", "color": "c4", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{debts}}", "yField": "Balance ($)", "agg": "sum" }] } },
+    { "id": "w_spent", "type": "kpi", "x": 0, "y": 3, "w": 12, "h": 6, "config": { "caption": "Actual spending, all categories", "title": "Spent this month", "warnAt": 3400, "higherIs": "bad", "color": "c1", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "yField": "Actual ($)", "agg": "sum" }] } },
+    { "id": "w_budget", "type": "kpi", "x": 12, "y": 3, "w": 12, "h": 6, "config": { "caption": "Planned across all categories", "title": "Budgeted", "color": "c2", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "yField": "Budget ($)", "agg": "sum" }] } },
+    { "id": "w_networth", "type": "kpi", "x": 24, "y": 3, "w": 12, "h": 6, "config": { "caption": "Latest month", "title": "Net worth", "showDelta": true, "higherIs": "good", "color": "c3", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{networth}}", "yField": "Net Worth ($)", "agg": "last" }] } },
+    { "id": "w_debt", "type": "kpi", "x": 36, "y": 3, "w": 12, "h": 6, "config": { "caption": "Owed across all debts", "title": "Total debt", "color": "c4", "prefix": "$", "suffix": "", "decimals": 0, "refresh": 0, "bindings": [{ "sourceId": "{{debts}}", "yField": "Balance ($)", "agg": "sum" }] } },
 
     { "id": "w_bva", "type": "bar", "x": 0, "y": 9, "w": 32, "h": 11, "config": { "title": "Budget vs actual", "color": "c2", "horizontal": false, "stacked": false, "legend": true, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "xField": "Category", "yField": "Actual ($)", "agg": "sum" }, { "sourceId": "{{budget}}", "xField": "Category", "yField": "Budget ($)", "agg": "sum", "as": "line" }] } },
     { "id": "w_where", "type": "pie", "x": 32, "y": 9, "w": 16, "h": 11, "config": { "title": "Where November went", "color": "c1", "donut": true, "topN": 6, "legend": true, "refresh": 0, "bindings": [{ "sourceId": "{{budget}}", "xField": "Category", "yField": "Actual ($)", "agg": "sum" }] } },

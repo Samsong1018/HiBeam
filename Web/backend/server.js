@@ -37,6 +37,21 @@ function OnlyFor(pPattern, pMiddleware)
     return (pRequest, pResponse, pNext) => (pPattern.test(pRequest.path) ? pMiddleware(pRequest, pResponse, pNext) : pNext());
 }
 
+// answers an unknown GET/HEAD path with the 404 page file and status 404
+function NotFoundPage(pFile)
+{
+    return (pRequest, pResponse, pNext) =>
+    {
+        if (pRequest.method !== `GET` && pRequest.method !== `HEAD`)
+        {
+            return pNext();
+        }
+
+        pResponse.status(404);
+        return pResponse.sendFile(pFile, (pErr) => (pErr ? pNext(pErr) : undefined));
+    };
+}
+
 /*
     Mount map
 
@@ -49,6 +64,7 @@ function OnlyFor(pPattern, pMiddleware)
     /api/public/dashboards  no session, read-only, is_public = 1 rows only
     /api/demo             no session: list the showcase boards, or start a throwaway demo account
     /api/ingest/:id       no session: a push source's bearer token, 256 KB body, mounted before the JSON parser
+    404 page              unknown GET paths, after static
     errorMiddleware       last
 
     Rate limits (lib/security.js): login, signup/forgot/reset/email-change, source test/preview + owner
@@ -114,6 +130,9 @@ function CreateApp()
 
     // unknown API routes get the JSON envelope, not Express's HTML 404
     tmpApp.use(`/api/`, (pRequest, pResponse) => libEnvelope.fail(pResponse, 404, `Not found`));
+
+    // unknown pages get the branded 404 page; other methods keep Express's default response
+    tmpApp.use(NotFoundPage(libPath.join(__dirname, `../frontend/404.html`)));
 
     tmpApp.use(libEnvelope.errorMiddleware);
 

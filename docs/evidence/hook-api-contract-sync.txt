@@ -1,0 +1,18 @@
+# Headless kiro-cli 3.7.1 --v3 run in a scratch copy (Nov 29). The agent renames 'definition' to 'layout' in ToDashboardView in Web/backend/lib/routes/dashboards.js.
+# Trimmed: [sandbox] lines and in-progress status lines removed.
+$ kiro-cli chat --v3 --no-interactive --trust-workspace --trust-tools=fs_read,fs_write,execute_bash "In Web/backend/lib/routes/dashboards.js, in function ToDashboardView, rename the returned field 'definition' to 'layout' (keep the value). Use the file edit tool, do not change any other file, then report in one or two sentences what you did and anything else that happened after the save."
+[tool] Run Command
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Completed
+[tool] Run Command
+[tool] status: Completed
+`ToDashboardView` in `Web/backend/lib/routes/dashboards.js` now returns `layout: pRow.definition` instead of `definition: pRow.definition`. I made no other edits.
+
+The save triggered the `api-contract-sync` hook, which found callers that still read `definition`:
+- **`Web/frontend/scripts/editor/main.js:56`:** `normalizeDashboard(raw?.definition ?? raw)` now falls back to the whole `{ id, layout, public, ... }` response, so the editor loads a broken board. Fix: read `raw?.layout ?? raw`.
+- **`Web/frontend/scripts/view/main.js:324` and `:331`:** the same `raw?.definition ?? raw` pattern, used for `branding` and for `normalizeDashboard`. Fix: use `raw?.layout ?? raw`. Check that the public route in `public-dashboards.js` still returns `definition`, because this code may be shared with it.
+- **`Web/frontend/scripts/editor/template.js:136`:** reads `raw.definition` from imported template files, not from this API, so it is probably unaffected.
+
+I didn't check the callers in `sdk/` and `mcp/`, which the hook doesn't cover. They may read `definition` too.
+Exit Code: 0

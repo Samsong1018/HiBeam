@@ -16,8 +16,9 @@ The `hibeam` MCP server logs in as a real HiBeam account and works on that accou
    - Or fill in a template: swap each `{{placeholder}}` source id for a real source id. `APP1/dashboard.template.json` is a live homelab status page, and `APP2/dashboard.template.json` is a monthly budget report.
 4. **Save.** `create_dashboard`, or `update_dashboard` with the full definition.
 5. **Look at it.** `screenshot_dashboard` returns the rendered board as a PNG and lists widgets stuck on an error or empty state (`viewport: "mobile"` for phones). If it can't start a browser, ask the user for a screenshot instead. Then `update_dashboard` to fix what reads badly: overlapping labels, a pie with too many slices, a KPI that sums a rate, a line chart drawn right to left. Screenshot again to confirm the fix.
-6. **Check the numbers.** `get_dashboard_data` and compare against `preview_source`.
-7. **Share** only when asked: `set_dashboard_visibility`.
+6. **Lint it.** `lint_dashboard` checks the board against the correct-numbers rules in code (an id, status code or rate that is summed, a balance summed over time, a pie with too many slices, a field missing from the rows, overlapping widgets, a line drawn right to left). It only reads. Fix every `error` with `update_dashboard` and lint again.
+7. **Check the numbers.** `get_dashboard_data` and compare against `preview_source`.
+8. **Share** only when asked: `set_dashboard_visibility`.
 
 ## Rules for correct numbers
 

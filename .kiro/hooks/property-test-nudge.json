@@ -3,12 +3,12 @@
   "hooks": [
     {
       "name": "Re-check properties when a pure module changes",
-      "description": "When a pure module that has property tests is saved (the dashboard generator, table-format, backend validators), asks whether the change altered behaviour a property covers, runs that property file if so, and writes a new property when the new behaviour has none.",
+      "description": "When a file that a property test imports or reads is saved (the dashboard generator, table-format, KPI thresholds, backend validators and the auth, envelope, static allowlist, push ingest and branding modules, view.html, the APP2 report builder and the APP1 push agent), asks whether the change altered behaviour a property covers, runs that property file if so, and writes a new property when the new behaviour has none. The matcher accepts relative and absolute paths.",
       "trigger": "PostFileSave",
-      "matcher": "^Web/(frontend/scripts/editor/(generator|table-format)|backend/lib/validators)\\.js$",
+      "matcher": "(^|/)(APP1/agent/push\\.mjs|APP2/import/report\\.mjs|Web/frontend/(pages/view\\.html|scripts/editor/(generator|kpi|table-format)\\.js|scripts/view/branding\\.js)|Web/backend/lib/(connectors/push|crypto-box|envelope|limits|lockout|page-meta|passwords|session|source-connector|static-allowlist|tokens|validators|views)\\.js)$",
       "action": {
         "type": "agent",
-        "prompt": "A pure module with property tests was just saved. Did this change alter behaviour that a property in tests/*-p*.test.mjs or the matching spec's design.md (.kiro/specs/*/design.md) covers? If yes, run that property test file with `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test <file>`. If the new behaviour has no property, write one following the instructions in .kiro/agents/pbt-writer.md. If the change was cosmetic (comments, formatting, renames with no behaviour change), do nothing and say so in one line."
+        "prompt": "A file that a property test imports or reads was just saved. Find those tests with `grep -l <file name> tests/*-p*.test.mjs`. Did this change alter behaviour that a property in tests/*-p*.test.mjs or the matching spec's design.md (.kiro/specs/*/design.md) covers? If yes, run that property test file with `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test <file>`. If the new behaviour has no property, write one following the instructions in .kiro/agents/pbt-writer.md. If the change was cosmetic (comments, formatting, renames with no behaviour change), do nothing and say so in one line."
       },
       "timeout": 300
     }

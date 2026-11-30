@@ -347,18 +347,6 @@ g.thumb-glyph line { stroke: var(--thumb-c, var(--color-text-muted)); stroke-wid
     color: var(--color-accent-text);
 }
 
-.modal-import input[type="file"] {
-    padding: 0.55rem;
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: var(--color-text);
-    font: inherit;
-    font-size: var(--text-sm);
-}
-
-.modal-import input[type="file"]:hover { border-color: var(--color-accent); }
-
 .import-details {
     display: grid;
     gap: var(--space-md);

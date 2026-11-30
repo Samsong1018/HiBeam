@@ -89,97 +89,7 @@
       else input.removeAttribute('aria-invalid');
     }
     if (slot) slot.textContent = message || '';
-    updateChart(form);
   }
-
-  // ---------------------------------------------------------------
-  // Entry chart: one bar per text field, height = character count.
-  // The y-axis auto-scales to the longest entry (rounded up to a
-  // multiple of 4 so the quarter gridlines land on whole numbers),
-  // so bar heights stay proportional: 10 chars is twice 5 chars.
-  // ---------------------------------------------------------------
-  const BAR_FIELDS = {
-    identifier: { label: 'user / email' },
-    displayName: { label: 'name' },
-    username: { label: 'username' },
-    email: { label: 'email' },
-    password: { label: 'password' },
-    confirm: { label: 'confirm' },
-  };
-  const BAR_COLORS = 5; // --chart-c1 .. --chart-c5
-  const MIN_SCALE = 8;  // axis never shrinks below this, so 1 char isn't a full bar
-  const TICKS = 4;      // matches the quarter gridlines in login.css
-
-  const plot = $('[data-chart-plot]');
-  const badge = $('[data-chart-badge]');
-  let chartForm = null;
-  let bars = [];
-  let tickLabels = [];
-
-  function niceScale(maxLen) {
-    return Math.ceil(Math.max(maxLen, MIN_SCALE) / TICKS) * TICKS;
-  }
-
-  function renderAxis() {
-    const axis = document.createElement('div');
-    axis.className = 'entry-axis';
-    tickLabels = Array.from({ length: TICKS + 1 }, (_, i) => {
-      const tick = document.createElement('span');
-      tick.style.setProperty('--pos', String(i / TICKS));
-      axis.append(tick);
-      return tick;
-    });
-    return axis;
-  }
-
-  function renderChart(form) {
-    chartForm = form;
-    bars = $$('input[name]', form)
-      .filter((input) => BAR_FIELDS[input.name])
-      .map((input, i) => {
-        const bar = document.createElement('div');
-        bar.className = 'entry-bar';
-        bar.style.setProperty('--bar-color', `var(--chart-c${(i % BAR_COLORS) + 1})`);
-
-        const track = document.createElement('div');
-        track.className = 'entry-bar-track';
-        const fill = document.createElement('div');
-        fill.className = 'entry-bar-fill';
-        track.append(fill);
-
-        const label = document.createElement('span');
-        label.className = 'entry-bar-label';
-        label.textContent = BAR_FIELDS[input.name].label;
-
-        bar.append(track, label);
-        return { input, bar };
-      });
-    plot.replaceChildren(renderAxis(), ...bars.map((b) => b.bar));
-    updateChart(form);
-  }
-
-  function updateChart(form) {
-    if (form !== chartForm) return;
-    const scale = niceScale(Math.max(0, ...bars.map(({ input }) => input.value.length)));
-    tickLabels.forEach((tick, i) => { tick.textContent = String((scale / TICKS) * i); });
-
-    let filled = 0;
-    bars.forEach(({ input, bar }) => {
-      const len = input.value.length;
-      bar.style.setProperty('--fill', String(len / scale));
-      bar.classList.toggle('is-invalid', input.getAttribute('aria-invalid') === 'true');
-      bar.classList.toggle('is-active', document.activeElement === input);
-      if (len > 0) filled += 1;
-    });
-    badge.textContent = `${filled} / ${bars.length} filled`;
-  }
-
-  ['input', 'change', 'focusin', 'focusout'].forEach((type) => {
-    document.addEventListener(type, (e) => {
-      const form = e.target.form;
-      if (form) updateChart(form);
-    });
-  });
 
   function clearErrors(form) {
     $$('[data-error-for]', form).forEach((slot) => setFieldError(form, slot.dataset.errorFor, ''));
@@ -202,7 +112,6 @@
   function showView(name, { focus = true } = {}) {
     if (!views[name]) return;
     Object.entries(views).forEach(([key, el]) => { el.hidden = key !== name; });
-    renderChart(views[name]);
 
     document.title = {
       login: 'Log in · HiBeam',

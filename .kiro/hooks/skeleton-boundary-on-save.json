@@ -3,11 +3,14 @@
   "hooks": [
     {
       "name": "Check the skeleton boundary on save",
-      "description": "The skeleton rule in product.md (apps never change Web/, and Web/ never depends on APP1/ or APP2/) was only steering text. This runs tests/skeleton-boundary.test.mjs when a source file under Web/, APP1/ or APP2/ is saved, so a save that breaks the rule fails at once.",
+      "description": "The skeleton rule in product.md (apps never change Web/, and Web/ never depends on APP1/ or APP2/) was only steering text. This runs tests/skeleton-boundary.test.mjs when a source file under Web/, APP1/ or APP2/ is saved, so a save that breaks the rule fails at once. It is an agent hook because in the headless CLI the output of a failing command hook never reached the agent (docs/evidence/hooks-cli.md), so a boundary break went unreported. The matcher accepts relative and absolute paths.",
       "trigger": "PostFileSave",
-      "matcher": "^(Web|APP1|APP2)/.*\\.(js|mjs|html|css|json)$",
-      "action": { "type": "command", "command": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/skeleton-boundary.test.mjs" },
-      "timeout": 30
+      "matcher": "(^|/)(Web|APP1|APP2)/.*\\.(js|mjs|html|css|json)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A source file under Web/, APP1/ or APP2/ was just saved. Run `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/skeleton-boundary.test.mjs` from the repo root. If it fails, fix the cause in the file you just saved (an app must not change Web/, and Web/ must not depend on APP1/ or APP2/; do not weaken the test) and say in one line what you fixed. If it passes, say so in one line and nothing more."
+      },
+      "timeout": 120
     }
   ]
 }

@@ -4690,7 +4690,7 @@ var require_core = __commonJS({
       errorsText(errors = this.errors, { separator = ", ", dataVar = "data" } = {}) {
         if (!errors || errors.length === 0)
           return "No errors";
-        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
+        return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text2, msg) => text2 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
         const rules = this.RULES.all;
@@ -14659,7 +14659,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     }
     return propValues;
   });
-  const isObject2 = isObject;
+  const isObject3 = isObject;
   const catchall = def.catchall;
   let value;
   const memo2 = globalConfig.memoizer;
@@ -14667,7 +14667,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   inst._zod.parse = (payload, ctx) => {
     value ?? (value = _normalized.value);
     const input2 = payload.value;
-    if (!isObject2(input2)) {
+    if (!isObject3(input2)) {
       payload.issues.push({
         expected: "object",
         code: "invalid_type",
@@ -14803,7 +14803,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     return doc.compile();
   };
   let fastpass;
-  const isObject2 = isObject;
+  const isObject3 = isObject;
   const jit = !globalConfig.jitless;
   const allowsEval2 = allowsEval;
   const fastEnabled = jit && allowsEval2.value;
@@ -14812,7 +14812,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   inst._zod.parse = (payload, ctx) => {
     value ?? (value = _normalized.value);
     const input2 = payload.value;
-    if (!isObject2(input2)) {
+    if (!isObject3(input2)) {
       payload.issues.push({
         expected: "object",
         code: "invalid_type",
@@ -20447,8 +20447,8 @@ function ko_default() {
 }
 
 // node_modules/zod/v4/locales/lt.js
-var capitalizeFirstCharacter = (text) => {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+var capitalizeFirstCharacter = (text2) => {
+  return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
 function getUnitTypeFromNumber(number4) {
   const abs = Math.abs(number4);
@@ -36911,7 +36911,7 @@ var WIDGET_TYPES = {
     min: { w: 5, h: 4 },
     maxBindings: 1,
     bindingFields: ["yField", "agg"],
-    defaults: { title: "Total", bindings: [], color: "c1", prefix: "", suffix: "", decimals: 0, reverseData: false, refresh: 0, warnAt: null, alertAt: null, higherIs: "bad", showDelta: false, sparkline: false, quietAfter: 0, quietField: "" }
+    defaults: { title: "Total", bindings: [], color: "c1", prefix: "", suffix: "", decimals: 0, reverseData: false, refresh: 0, warnAt: null, alertAt: null, higherIs: "bad", showDelta: false, sparkline: false, caption: "", quietAfter: 0, quietField: "" }
   },
   gauge: {
     label: "Gauge",
@@ -36989,27 +36989,51 @@ function fromClf(match) {
 function parseTime(value) {
   if (typeof value === "number") return fromEpoch(value);
   if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (!text) return null;
-  if (/^\d+(\.\d+)?$/.test(text)) return fromEpoch(Number(text));
-  const clf = CLF_DATE.exec(text);
+  const text2 = value.trim();
+  if (!text2) return null;
+  if (/^\d+(\.\d+)?$/.test(text2)) return fromEpoch(Number(text2));
+  const clf = CLF_DATE.exec(text2);
   if (clf) return fromClf(clf);
-  if (!ISO_DATE.test(text)) return null;
-  const ms = Date.parse(text.replace(" ", "T"));
+  if (!ISO_DATE.test(text2)) return null;
+  const ms = Date.parse(text2.replace(" ", "T"));
   return Number.isFinite(ms) ? ms : null;
 }
 
 // Web/frontend/scripts/editor/data.js
+var AGGREGATIONS = {
+  sum: { label: "Sum", fn: (vals) => vals.reduce((a, b) => a + b, 0) },
+  avg: { label: "Average", fn: (vals) => vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0 },
+  min: { label: "Min", fn: (vals) => vals.length ? Math.min(...vals) : 0 },
+  max: { label: "Max", fn: (vals) => vals.length ? Math.max(...vals) : 0 },
+  count: { label: "Count", fn: (vals) => vals.length },
+  last: { label: "Latest", fn: (vals) => vals.length ? vals[vals.length - 1] : 0 }
+};
 function toNumber(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value !== "string" || value.trim() === "") return null;
   const parsed = Number(value.replace(/[,$%\s]/g, ""));
   return Number.isFinite(parsed) ? parsed : null;
 }
+function aggregate(values, agg = "sum") {
+  const nums = values.map(toNumber).filter((n) => n !== null);
+  const { fn } = AGGREGATIONS[agg] || AGGREGATIONS.sum;
+  return agg === "count" ? values.length : fn(nums);
+}
+function groupSeries(rows, { xField, yField, agg = "sum" }) {
+  if (!xField || !yField && agg !== "count") return { labels: [], values: [] };
+  const groups = /* @__PURE__ */ new Map();
+  rows.forEach((row) => {
+    const key = String(row?.[xField] ?? "\u2014");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row?.[yField]);
+  });
+  const labels = [...groups.keys()];
+  return { labels, values: labels.map((label) => aggregate(groups.get(label), agg)) };
+}
 var DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 function parseTime2(value) {
-  const text = typeof value === "string" ? value.trim() : "";
-  const m = DATE_ONLY.exec(text);
+  const text2 = typeof value === "string" ? value.trim() : "";
+  const m = DATE_ONLY.exec(text2);
   if (m) {
     const [y, mo, d] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
     const date5 = new Date(y, mo, d);
@@ -37124,7 +37148,7 @@ function isDescending(rows, field) {
   const times = rows.map((r) => r[field]).filter(isPresent).map((v) => Date.parse(v));
   return times.length >= 2 && times[0] > times[times.length - 1];
 }
-var cut = (text, max = MAX_TITLE) => String(text).slice(0, max);
+var cut = (text2, max = MAX_TITLE) => String(text2).slice(0, max);
 var TITLE_WORDS = {
   pct: "%",
   percent: "%",
@@ -37146,8 +37170,8 @@ function fieldTitle(name) {
   if (!/^[A-Za-z0-9_-]+$/.test(raw) || /^[A-Z]/.test(raw)) return raw;
   const words = raw.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean).map((w) => TITLE_WORDS[w.toLowerCase()] ?? w.toLowerCase());
   if (!words.length) return raw;
-  const text = words.join(" ");
-  return ACRONYM.test(text) ? text : text[0].toUpperCase() + text.slice(1);
+  const text2 = words.join(" ");
+  return ACRONYM.test(text2) ? text2 : text2[0].toUpperCase() + text2.slice(1);
 }
 function inline(name) {
   const title = fieldTitle(name);
@@ -37347,6 +37371,119 @@ function explainSection(source, rows) {
     rows: sample.length,
     reasons: profiles.map((f) => ({ field: f.name, role: f.role, reason: fieldReason(f, ctx) }))
   };
+}
+
+// Web/frontend/scripts/editor/lint.js
+var MAX_PIE_SLICES2 = 6;
+var MARK_IDENTIFIER = "is an identifier";
+var MARK_CODE = "looks like a code";
+var MARK_RATE = "is a rate,";
+var MARK_LEVEL = "is a level (";
+var isObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+var asArray = (v) => Array.isArray(v) ? v : [];
+var text = (v, max = 60) => String(v ?? "").slice(0, max);
+function rowsFor(rowsBySourceId, sourceId) {
+  if (!isObject2(rowsBySourceId) || typeof sourceId !== "string" || !Object.hasOwn(rowsBySourceId, sourceId)) return null;
+  const rows = rowsBySourceId[sourceId];
+  return Array.isArray(rows) && rows.some(isObject2) ? rows.filter(isObject2) : null;
+}
+function describeRows(rows) {
+  const names = new Set(rows.flatMap((row) => Object.keys(row)));
+  const profiles = new Map(profileFields(rows).map((p) => [p.name, p]));
+  const reasons = new Map(explainSection({ id: "", name: "" }, rows).reasons.map((r) => [r.field, r.reason]));
+  const hasOrderedAxis = [...profiles.values()].some((p) => p.role === "time" || p.role === "label" && p.ordered);
+  return { rows, names, profiles, reasons, hasOrderedAxis };
+}
+function kindOf(info, field) {
+  const reason = info.reasons.get(field) || "";
+  if (reason.includes(MARK_IDENTIFIER)) return "id";
+  if (reason.includes(MARK_CODE)) return "code";
+  if (reason.includes(MARK_RATE)) return "rate";
+  if (reason.includes(MARK_LEVEL)) return "level";
+  return null;
+}
+function isOrderedField(info, field) {
+  const p = info.profiles.get(field);
+  return Boolean(p) && (p.role === "time" || p.role === "label" && p.ordered);
+}
+function overlaps(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+var validBox = (w) => ["x", "y", "w", "h"].every((k) => Number.isFinite(w[k])) && w.w > 0 && w.h > 0;
+function nameOf(widget2) {
+  const config2 = isObject2(widget2.config) ? widget2.config : {};
+  const label = config2.title || config2.text || widget2.type;
+  return `"${text(label)}"`;
+}
+function checkBinding(widget2, binding2, info, out) {
+  const config2 = widget2.config;
+  const who = nameOf(widget2);
+  const add = (severity, rule, message) => out.push({ widgetId: widget2.id, severity, rule, message });
+  const xField = typeof binding2.xField === "string" ? binding2.xField : "";
+  const yField = typeof binding2.yField === "string" ? binding2.yField : "";
+  const agg = typeof binding2.agg === "string" ? binding2.agg : "sum";
+  for (const [label, field] of [["x", xField], ["y", yField]]) {
+    if (field && !info.names.has(field)) {
+      add("error", "missing-field", `${who} is bound to ${label} field "${text(field)}", which is not in the rows. Check the field names with preview_source.`);
+    }
+  }
+  if (yField && info.names.has(yField) && (agg === "sum" || agg === "avg")) {
+    const kind = kindOf(info, yField);
+    if (kind === "id" || kind === "code") {
+      add("error", "sum-id-or-code", `${who} ${agg === "sum" ? "adds up" : "averages"} "${text(yField)}", which is ${kind === "id" ? "an identifier" : "a status code"}; bind it as a category with agg "count" instead.`);
+    } else if (kind === "rate" && agg === "sum") {
+      add("error", "sum-rate", `${who} adds up "${text(yField)}", which is a rate or percentage; use agg "avg", or "last" for the latest value.`);
+    } else if (kind === "level" && agg === "sum") {
+      const ordered = widget2.type === "kpi" || widget2.type === "gauge" ? info.hasOrderedAxis : isOrderedField(info, xField);
+      if (ordered) {
+        add("error", "sum-level", `${who} adds up "${text(yField)}", which is a level (a balance, price or uptime) over an ordered axis; use agg "last".`);
+      }
+    }
+  }
+  if (widget2.type === "pie" && xField && info.names.has(xField)) {
+    const grouped = groupSeries(info.rows, { xField, yField, agg });
+    const slices = grouped.labels.length;
+    if (slices > MAX_PIE_SLICES2 && !(Number.isInteger(config2.topN) && config2.topN > 0)) {
+      add("warn", "pie-too-many-slices", `${who} has ${slices} slices, more than ${MAX_PIE_SLICES2}; set topN to ${MAX_PIE_SLICES2} or use a bar chart.`);
+    }
+  }
+  if (widget2.type === "line" && config2.reverseData !== true && (config2.bucket === void 0 || config2.bucket === "none") && info.profiles.get(xField)?.role === "time") {
+    const times = info.rows.map((row) => row[xField]).filter((v) => v !== null && v !== void 0 && v !== "").map((v) => Date.parse(v));
+    if (times.length >= 2 && times[0] > times[times.length - 1]) {
+      add("error", "line-newest-first", `${who} plots "${text(xField)}" from rows that run newest first, so the line reads right to left; set reverseData to true.`);
+    }
+  }
+}
+function lintDashboard(definition, rowsBySourceId) {
+  const out = [];
+  const widgets = asArray(isObject2(definition) ? definition.widgets : null).filter((w) => isObject2(w) && Object.hasOwn(WIDGET_TYPES, w.type));
+  const infoCache = /* @__PURE__ */ new Map();
+  const infoFor = (sourceId) => {
+    if (!infoCache.has(sourceId)) {
+      const rows = rowsFor(rowsBySourceId, sourceId);
+      infoCache.set(sourceId, rows ? describeRows(rows) : null);
+    }
+    return infoCache.get(sourceId);
+  };
+  widgets.forEach((widget2, i) => {
+    const config2 = isObject2(widget2.config) ? widget2.config : {};
+    const checked = { ...widget2, config: config2 };
+    const who = nameOf(checked);
+    if (Number(config2.quietAfter) > 0 && !(typeof config2.quietField === "string" && config2.quietField)) {
+      out.push({ widgetId: widget2.id, severity: "warn", rule: "quiet-without-field", message: `${who} has quietAfter set but no quietField; name the timestamp column, because public links can't auto-detect it.` });
+    }
+    for (const other of widgets.slice(0, i)) {
+      if (validBox(widget2) && validBox(other) && overlaps(widget2, other)) {
+        out.push({ widgetId: widget2.id, severity: "error", rule: "overlap", message: `${who} overlaps ${nameOf({ ...other, config: isObject2(other.config) ? other.config : {} })} on the grid; move one of them.` });
+      }
+    }
+    for (const binding2 of asArray(config2.bindings)) {
+      if (!isObject2(binding2)) continue;
+      const info = infoFor(binding2.sourceId);
+      if (info) checkBinding(checked, binding2, info, out);
+    }
+  });
+  return out;
 }
 
 // Web/frontend/scripts/editor/model.js
@@ -37676,6 +37813,34 @@ _server.tool(
     try {
       const tmpData = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}/data`);
       return JsonResult(tmpData);
+    } catch (pErr) {
+      return ErrorResult(pErr);
+    }
+  }
+);
+_server.tool(
+  "lint_dashboard",
+  "Check a dashboard against the correct-numbers rules, using the rows it shows. Reports (as text and JSON) a KPI or chart that adds up an id, status code or rate, adds up a balance over time, a pie with too many slices, a field that is not in the rows, quietAfter without quietField, overlapping widgets, and a line drawn right to left. Run it after screenshot_dashboard and fix every error with update_dashboard. Read-only: it changes nothing.",
+  { id: external_exports.string().describe("The dashboard id, e.g. dash_abc123") },
+  async ({ id }) => {
+    try {
+      const tmpDash = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}`);
+      const tmpData = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}/data`);
+      const tmpDef = tmpDash.definition || {};
+      const tmpRowsBySource = {};
+      for (const tmpWidget of Array.isArray(tmpDef.widgets) ? tmpDef.widgets : []) {
+        const tmpBindings = tmpWidget && tmpWidget.config && Array.isArray(tmpWidget.config.bindings) ? tmpWidget.config.bindings : [];
+        const tmpFirst = tmpBindings.find((pBind) => pBind && typeof pBind.sourceId === "string" && pBind.sourceId !== "");
+        if (tmpFirst && tmpData && Array.isArray(tmpData[tmpWidget.id])) tmpRowsBySource[tmpFirst.sourceId] = tmpData[tmpWidget.id];
+      }
+      const tmpFindings = lintDashboard(tmpDef, tmpRowsBySource);
+      const tmpErrors = tmpFindings.filter((pF) => pF.severity === "error").length;
+      const tmpLines = tmpFindings.map((pF) => `- [${pF.severity}] ${pF.widgetId}: ${pF.message}`);
+      const tmpHead = tmpFindings.length === 0 ? "No problems found." : `${tmpErrors} error(s), ${tmpFindings.length - tmpErrors} warning(s):
+${tmpLines.join("\n")}`;
+      return TextResult(`${tmpHead}
+
+${JSON.stringify(tmpFindings, null, 2)}`);
     } catch (pErr) {
       return ErrorResult(pErr);
     }

@@ -62,7 +62,7 @@ test('the READMEs link a privacy policy and a support contact', () => {
   }
 });
 
-test('a copy of the power folder alone starts and lists all 18 tools', async () => {
+test('a copy of the power folder alone starts and lists all 19 tools', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hibeam-power-'));
   try {
     fs.cpSync(powerDir, dir, { recursive: true });
@@ -91,7 +91,7 @@ test('a copy of the power folder alone starts and lists all 18 tools', async () 
       assert.equal(init.result.serverInfo.name, 'hibeam');
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       const list = await call('tools/list', {});
-      assert.equal(list.result.tools.length, 18);
+      assert.equal(list.result.tools.length, 19);
     } finally {
       child.kill();
     }

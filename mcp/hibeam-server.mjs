@@ -32,6 +32,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import { generateDashboard, explainSection } from '../Web/frontend/scripts/editor/generator.js';
+import { lintDashboard } from '../Web/frontend/scripts/editor/lint.js';
 import { newDashboard } from '../Web/frontend/scripts/editor/model.js';
 import { ScreenshotBoard } from './screenshot.mjs';
 
@@ -355,6 +356,40 @@ _server.tool(
         {
             const tmpData = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}/data`);
             return JsonResult(tmpData);
+        }
+        catch (pErr) { return ErrorResult(pErr); }
+    }
+);
+
+_server.tool(
+    'lint_dashboard',
+    'Check a dashboard against the correct-numbers rules, using the rows it shows. Reports (as text and JSON) a KPI or chart that '
+    + 'adds up an id, status code or rate, adds up a balance over time, a pie with too many slices, a field that is not in the rows, '
+    + 'quietAfter without quietField, overlapping widgets, and a line drawn right to left. Run it after screenshot_dashboard and fix '
+    + 'every error with update_dashboard. Read-only: it changes nothing.',
+    { id: z.string().describe('The dashboard id, e.g. dash_abc123') },
+    async ({ id }) =>
+    {
+        try
+        {
+            const tmpDash = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}`);
+            const tmpData = await ApiGet(`/api/dashboards/${encodeURIComponent(id)}/data`);
+            const tmpDef = tmpDash.definition || {};
+            // The data comes back per widget, from the widget's first binding; key it by that source.
+            const tmpRowsBySource = {};
+            for (const tmpWidget of Array.isArray(tmpDef.widgets) ? tmpDef.widgets : [])
+            {
+                const tmpBindings = tmpWidget && tmpWidget.config && Array.isArray(tmpWidget.config.bindings) ? tmpWidget.config.bindings : [];
+                const tmpFirst = tmpBindings.find((pBind) => pBind && typeof pBind.sourceId === 'string' && pBind.sourceId !== '');
+                if (tmpFirst && tmpData && Array.isArray(tmpData[tmpWidget.id])) tmpRowsBySource[tmpFirst.sourceId] = tmpData[tmpWidget.id];
+            }
+            const tmpFindings = lintDashboard(tmpDef, tmpRowsBySource);
+            const tmpErrors = tmpFindings.filter((pF) => pF.severity === 'error').length;
+            const tmpLines = tmpFindings.map((pF) => `- [${pF.severity}] ${pF.widgetId}: ${pF.message}`);
+            const tmpHead = tmpFindings.length === 0
+                ? 'No problems found.'
+                : `${tmpErrors} error(s), ${tmpFindings.length - tmpErrors} warning(s):\n${tmpLines.join('\n')}`;
+            return TextResult(`${tmpHead}\n\n${JSON.stringify(tmpFindings, null, 2)}`);
         }
         catch (pErr) { return ErrorResult(pErr); }
     }

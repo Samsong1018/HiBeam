@@ -1,8 +1,11 @@
 // Runs one of the repo's custom review agents headlessly over a git range and prints its report.
 //   node tools/kiro-review.mjs <security|frontend|submission> [git range]
-// The agent's instructions come from .kiro/agents/<name>.md and are passed in the prompt,
-// so there is no second copy to keep in sync. Trust is limited to read tools: nothing here
-// lets the run write a file.
+// Each reviewer is a kiro-cli agent in .kiro/agents/<name>.md: the front matter holds the tool
+// allowlist, the permission rules (read-only shell, no file writes) and the steering resources,
+// and the body is the prompt. kiro-cli 3.7.1 runs the .md when a .json of the same name also
+// exists; the .json mirrors the front matter so `kiro-cli agent list` and `agent validate`
+// see the agent (tests/kiro-review.test.mjs keeps the two in sync). This script only names the
+// agent and the range, and passes no --trust flags, so the agent's own rules decide.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,10 +20,6 @@ export const AGENTS = {
 };
 
 export const DEFAULT_RANGE = 'HEAD';
-
-// Read-only trust. Shell commands the agent needs (git diff, git log, cat) are read commands
-// that kiro-cli runs without a trust entry; anything that writes is denied in a headless run.
-export const TRUSTED_TOOLS = 'fs_read,grep,glob';
 
 export const USAGE = 'Usage: node tools/kiro-review.mjs <security|frontend|submission> [git range]';
 
@@ -38,34 +37,24 @@ export function ParseArgs(pArgv)
     return { agent: AGENTS[tmpKind], file: `${AGENTS[tmpKind]}.md`, range: tmpRange || DEFAULT_RANGE };
 }
 
-// Drops the YAML front matter, which is for the IDE and means nothing in a prompt.
-export function StripFrontMatter(pText)
-{
-    const tmpMatch = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(pText);
-    return (tmpMatch ? pText.slice(tmpMatch[0].length) : pText).trim();
-}
-
-export function BuildPrompt(pInstructions, pRange)
+export function BuildPrompt(pRange)
 {
     return [
-        pInstructions,
-        '',
-        '---',
         `Review this range: ${pRange}`,
         `Use \`git diff ${pRange}\` and \`git log ${pRange}\` to see it. This is a headless, read-only run: do not edit, create or delete files, and print your report as your final answer.`,
     ].join('\n');
 }
 
-export function BuildCliArgs(pPrompt)
+export function BuildCliArgs(pAgent, pPrompt)
 {
-    return ['chat', '--v3', '--no-interactive', `--trust-tools=${TRUSTED_TOOLS}`, pPrompt];
+    return ['chat', '--v3', '--no-interactive', '--agent', pAgent, pPrompt];
 }
 
 // pDeps lets tests replace the filesystem, spawn and output.
 export function Run(pArgv, pDeps = {})
 {
     const tmpSpawn = pDeps.spawn || spawn;
-    const tmpRead = pDeps.readFile || ((pPath) => fs.readFileSync(pPath, 'utf8'));
+    const tmpExists = pDeps.exists || ((pPath) => fs.existsSync(pPath));
     const tmpOut = pDeps.stdout || process.stdout;
     const tmpErr = pDeps.stderr || process.stderr;
     const tmpRoot = pDeps.root || ROOT;
@@ -77,11 +66,10 @@ export function Run(pArgv, pDeps = {})
         return Promise.resolve(2);
     }
 
-    let tmpInstructions;
-    try { tmpInstructions = StripFrontMatter(tmpRead(path.join(tmpRoot, '.kiro', 'agents', tmpParsed.file))); }
-    catch (pErr)
+    const tmpConfig = path.join(tmpRoot, '.kiro', 'agents', tmpParsed.file);
+    if (!tmpExists(tmpConfig))
     {
-        tmpErr.write(`Cannot read .kiro/agents/${tmpParsed.file}: ${pErr.message}\n`);
+        tmpErr.write(`Cannot find .kiro/agents/${tmpParsed.file}\n`);
         return Promise.resolve(2);
     }
 
@@ -90,7 +78,7 @@ export function Run(pArgv, pDeps = {})
         let tmpChild;
         try
         {
-            tmpChild = tmpSpawn('kiro-cli', BuildCliArgs(BuildPrompt(tmpInstructions, tmpParsed.range)), { cwd: tmpRoot, stdio: ['ignore', 'pipe', 'inherit'] });
+            tmpChild = tmpSpawn('kiro-cli', BuildCliArgs(tmpParsed.agent, BuildPrompt(tmpParsed.range)), { cwd: tmpRoot, stdio: ['ignore', 'pipe', 'inherit'] });
         }
         catch (pErr)
         {

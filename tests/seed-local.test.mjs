@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {
     PlanSeed, BuildHomelabDefinition, RunSeed, EnsureAccount,
-    PUSH_DATASETS, UNBOUND, HOMELAB_BOARD, MONEY_BOARD,
+    PublicBoardLog, PUSH_DATASETS, UNBOUND, HOMELAB_BOARD, MONEY_BOARD,
 } from '../tools/seed-local.mjs';
 import { SOURCES } from '../APP1/setup/plan.mjs';
 
@@ -230,4 +230,13 @@ test('EnsureAccount: 201 is created, 409 is already there, anything else throws'
     assert.equal(await EnsureAccount('http://app:8000', tmpCreds, tmpFetch(201)), 'created');
     assert.equal(await EnsureAccount('http://app:8000', tmpCreds, tmpFetch(409)), 'exists');
     await assert.rejects(() => EnsureAccount('http://app:8000', tmpCreds, tmpFetch(400)), /HTTP 400/);
+});
+
+test('PublicBoardLog: the money import Board line shows the public address, other lines pass through', () => {
+    const tmpOut = [];
+    const tmpLog = PublicBoardLog((pT) => tmpOut.push(pT), 'http://app:8000', 'http://localhost:8000/');
+    tmpLog('Board: http://app:8000/view/abc');
+    tmpLog('Saved source and board ids to state.json');
+    tmpLog('');
+    assert.deepEqual(tmpOut, ['Board: http://localhost:8000/view/abc', 'Saved source and board ids to state.json', '']);
 });

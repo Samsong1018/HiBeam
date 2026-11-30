@@ -46,22 +46,85 @@ for (const tmpFile of FILES)
     });
 }
 
+// A property test covers a file if it imports or requires it by its relative path, or reads it
+// with readFileSync and names it in a string by at least its last two path segments.
+function PropertyTestsFor(pFile, pTests)
+{
+    const tmpTail = pFile.split('/').slice(-2).join('/');
+    const tmpNamed = (pText) => [`'${tmpTail}'`, `"${tmpTail}"`, `/${tmpTail}'`, `/${tmpTail}"`].some((pS) => pText.includes(pS));
+    return pTests.filter((pT) => pT.text.includes(`../${pFile}`) || (pT.text.includes('readFileSync') && tmpNamed(pT.text)));
+}
+
+function RepoFiles(pDir)
+{
+    const tmpOut = [];
+    for (const tmpEntry of fs.readdirSync(path.join(ROOT, pDir), { withFileTypes: true }))
+    {
+        if (tmpEntry.name === 'node_modules' || tmpEntry.name.startsWith('.')) continue;
+        const tmpRel = `${pDir}/${tmpEntry.name}`;
+        if (tmpEntry.isDirectory()) tmpOut.push(...RepoFiles(tmpRel));
+        else tmpOut.push(tmpRel);
+    }
+    return tmpOut;
+}
+
 test('the property-test hook only names files that have property tests', () =>
 {
     const tmpHook = JSON.parse(fs.readFileSync(path.join(HOOK_DIR, 'property-test-nudge.json'), 'utf8')).hooks[0];
     const tmpRe = new RegExp(tmpHook.matcher);
-    const tmpTests = fs.readdirSync(path.join(ROOT, 'tests')).filter((pF) => /-p\d+-.*\.test\.mjs$/.test(pF));
-    for (const [tmpSource, tmpKey] of [['Web/frontend/scripts/editor/generator.js', 'generator-p'], ['Web/frontend/scripts/editor/table-format.js', 'table-format-p']])
+    const tmpTests = fs.readdirSync(path.join(ROOT, 'tests'))
+        .filter((pF) => /-p\d+-.*\.test\.mjs$/.test(pF))
+        .map((pF) => ({ name: pF, text: fs.readFileSync(path.join(ROOT, 'tests', pF), 'utf8') }));
+    const tmpMatched = ['Web', 'APP1', 'APP2'].flatMap(RepoFiles).filter((pF) => tmpRe.test(pF));
+    for (const tmpSource of tmpMatched)
     {
-        assert.ok(tmpRe.test(tmpSource), tmpSource);
-        assert.ok(tmpTests.some((pF) => pF.startsWith(tmpKey)), `no property test for ${tmpSource}`);
+        assert.ok(PropertyTestsFor(tmpSource, tmpTests).length > 0, `${tmpSource} is in the matcher but no tests/*-p*.test.mjs imports or reads it`);
     }
+    // The files the generator, table-format, app2-import, app2-report, push-source,
+    // branded-public-view and auth property tests import or read.
+    const tmpExpected = [
+        'APP1/agent/push.mjs', 'APP2/import/report.mjs',
+        'Web/frontend/pages/view.html', 'Web/frontend/scripts/editor/generator.js', 'Web/frontend/scripts/editor/kpi.js',
+        'Web/frontend/scripts/editor/table-format.js', 'Web/frontend/scripts/view/branding.js',
+        'Web/backend/lib/connectors/push.js', 'Web/backend/lib/crypto-box.js', 'Web/backend/lib/envelope.js', 'Web/backend/lib/limits.js',
+        'Web/backend/lib/lockout.js', 'Web/backend/lib/page-meta.js', 'Web/backend/lib/passwords.js', 'Web/backend/lib/session.js',
+        'Web/backend/lib/source-connector.js', 'Web/backend/lib/static-allowlist.js', 'Web/backend/lib/tokens.js',
+        'Web/backend/lib/validators.js', 'Web/backend/lib/views.js',
+    ];
+    assert.deepEqual([...tmpMatched].sort(), [...tmpExpected].sort());
+    assert.ok(tmpTests.some((pT) => pT.name.startsWith('generator-p')) && tmpTests.some((pT) => pT.name.startsWith('table-format-p')));
     assert.ok(!tmpRe.test('Web/frontend/scripts/editor/model.js'), 'model.js has no tests/*-p*.test.mjs');
 });
 
-test('the skeleton hook matches saves under Web/, APP1/ and APP2/ only', () =>
+test('the skeleton hook matches saves under Web/, APP1/ and APP2/ only, by relative or absolute path', () =>
 {
     const tmpRe = new RegExp(JSON.parse(fs.readFileSync(path.join(HOOK_DIR, 'skeleton-boundary-on-save.json'), 'utf8')).hooks[0].matcher);
     for (const tmpYes of ['Web/backend/server.js', 'APP1/setup/setup.mjs', 'APP2/dashboard.template.json', 'Web/frontend/pages/edit.html', 'Web/frontend/style/style.css']) assert.ok(tmpRe.test(tmpYes), tmpYes);
-    for (const tmpNo of ['tests/x.test.mjs', 'README.md', 'Web/notes.md', 'mcp/hibeam-server.mjs']) assert.ok(!tmpRe.test(tmpNo), tmpNo);
+    for (const tmpYes of ['Web/backend/server.js', 'APP1/setup/setup.mjs']) assert.ok(tmpRe.test(`${ROOT}/${tmpYes}`), `absolute ${tmpYes}`);
+    for (const tmpNo of ['tests/x.test.mjs', 'README.md', 'Web/notes.md', 'mcp/hibeam-server.mjs', `${ROOT}/mcp/hibeam-server.mjs`, `${ROOT}/tests/x.test.mjs`, 'MyWeb/x.js']) assert.ok(!tmpRe.test(tmpNo), tmpNo);
+});
+
+test('the property-test hook matches a relative and an absolute path to the same file', () =>
+{
+    const tmpRe = new RegExp(JSON.parse(fs.readFileSync(path.join(HOOK_DIR, 'property-test-nudge.json'), 'utf8')).hooks[0].matcher);
+    for (const tmpYes of ['Web/frontend/scripts/editor/generator.js', 'APP2/import/report.mjs', 'Web/backend/lib/validators.js'])
+    {
+        assert.ok(tmpRe.test(tmpYes), tmpYes);
+        assert.ok(tmpRe.test(`${ROOT}/${tmpYes}`), `absolute ${tmpYes}`);
+    }
+    for (const tmpNo of ['Web/frontend/scripts/editor/model.js', 'XWeb/backend/lib/validators.js', 'tests/generator.js'])
+    {
+        assert.ok(!tmpRe.test(tmpNo), tmpNo);
+        assert.ok(!tmpRe.test(`${ROOT}/${tmpNo}`), `absolute ${tmpNo}`);
+    }
+});
+
+test('the two save hooks that must report failures are agent hooks', () =>
+{
+    for (const tmpFile of ['syntax-check-on-save.json', 'skeleton-boundary-on-save.json'])
+    {
+        const tmpHook = JSON.parse(fs.readFileSync(path.join(HOOK_DIR, tmpFile), 'utf8')).hooks[0];
+        assert.equal(tmpHook.action.type, 'agent', tmpFile);
+        assert.match(tmpHook.action.prompt, /fix the cause/, tmpFile);
+    }
 });
