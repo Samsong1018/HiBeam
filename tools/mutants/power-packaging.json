@@ -1,0 +1,74 @@
+[
+  {
+    "file": "power-hibeam/mcp.json",
+    "find": "\"lint_dashboard\"\n      ]",
+    "replace": "\"lint_dashboard\",\n        \"delete_dashboard\"\n      ]",
+    "note": "delete_dashboard added to autoApprove"
+  },
+  {
+    "file": "power-hibeam/mcp.json",
+    "find": "\"lint_dashboard\"\n      ]",
+    "replace": "\"lint_dashboard\",\n        \"generate_dashboard\"\n      ]",
+    "note": "generate_dashboard (saves boards) added to autoApprove"
+  },
+  {
+    "file": "power-hibeam/mcp.json",
+    "find": "\"lint_dashboard\"",
+    "replace": "\"lint_dashbord\"",
+    "note": "autoApprove read tool misspelt"
+  },
+  {
+    "file": "power-hibeam/mcp.json",
+    "find": "\"${PLUGIN_ROOT}/server.mjs\"",
+    "replace": "\"${PLUGIN_ROOT}/dist/server.mjs\"",
+    "note": "launcher points at a file that does not exist"
+  },
+  {
+    "file": "power-hibeam/mcp.json",
+    "find": "\"cwd\": \"${PLUGIN_ROOT}\"",
+    "replace": "\"cwd\": \"/home/dev/power-hibeam\"",
+    "note": "cwd is an absolute local path"
+  },
+  {
+    "file": "power-hibeam/README.md",
+    "find": "gives Kiro 19",
+    "replace": "gives Kiro 18",
+    "note": "README tool count says 18"
+  },
+  {
+    "file": "power-hibeam/README.md",
+    "find": "`screenshot_dashboard`, `lint_dashboard`.",
+    "replace": "`screenshot_dashboard`.",
+    "note": "README Tools section drops lint_dashboard"
+  },
+  {
+    "file": "tools/build-power.mjs",
+    "find": "        absWorkingDir: root, // keeps the path comments in the output the same wherever this runs\n",
+    "replace": "",
+    "note": "build no longer pins absWorkingDir"
+  },
+  {
+    "file": "tools/build-power.mjs",
+    "find": "external: ['playwright']",
+    "replace": "external: []",
+    "note": "playwright no longer external"
+  },
+  {
+    "file": "tools/build-power.mjs",
+    "find": "'https://hibeam.somab.dev'",
+    "replace": "'http://localhost:8000'",
+    "note": "power default URL changed to localhost"
+  },
+  {
+    "file": "power-hibeam/plugin.json",
+    "find": "\"license\": \"MIT\"",
+    "replace": "\"license\": \"GPL\"",
+    "note": "plugin license changed"
+  },
+  {
+    "file": "tools/build-power.mjs",
+    "find": "target: 'node20'",
+    "replace": "target: 'node22'",
+    "note": "build target raised to node22 (README says Node 20)"
+  }
+]

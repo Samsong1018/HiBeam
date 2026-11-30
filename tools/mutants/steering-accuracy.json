@@ -1,0 +1,74 @@
+[
+ {
+  "file": ".kiro/steering/structure.md",
+  "find": "Web/backend/lib/source-connector.js   All outbound",
+  "replace": "Web/backend/lib/source-connectors.js  All outbound",
+  "note": "path renamed: source-connector.js listed as source-connectors.js"
+ },
+ {
+  "file": ".kiro/steering/tech.md",
+  "find": "`npm run serve` | Start",
+  "replace": "`npm run start` | Start",
+  "note": "script renamed: the serve script becomes start"
+ },
+ {
+  "file": ".kiro/steering/backend.md",
+  "find": "The `api-contract-sync` hook",
+  "replace": "The `api-contract-check` hook",
+  "note": "hook renamed: api-contract-sync becomes api-contract-check"
+ },
+ {
+  "file": ".kiro/steering/security.md",
+  "find": "The `guard-tool-use` hook",
+  "replace": "The `guard-tool-guard` hook",
+  "note": "hook renamed: guard-tool-use becomes guard-tool-guard"
+ },
+ {
+  "file": ".kiro/steering/mcp.md",
+  "find": "`lint_dashboard` to check the board",
+  "replace": "`lint_board` to check the board",
+  "note": "tool renamed in the loop: lint_dashboard becomes lint_board"
+ },
+ {
+  "file": ".kiro/steering/mcp.md",
+  "find": "Eleven tools that only read",
+  "replace": "Twelve tools that only read",
+  "note": "count changed: Eleven becomes Twelve"
+ },
+ {
+  "file": ".kiro/steering/mcp.md",
+  "find": "`test_source`, `list_dashboards`",
+  "replace": "`test_source`, `list_boards`",
+  "note": "read-only list names a tool the server does not have"
+ },
+ {
+  "file": ".kiro/steering/frontend.md",
+  "find": "`--color-danger`",
+  "replace": "`--color-error`",
+  "note": "CSS token renamed: --color-danger becomes --color-error"
+ },
+ {
+  "file": ".kiro/steering/testing.md",
+  "find": "ask the `pbt-writer` agent",
+  "replace": "ask the `pbt-author` agent",
+  "note": "agent renamed: pbt-writer becomes pbt-author"
+ },
+ {
+  "file": ".kiro/steering/backend.md",
+  "find": "`config.js`, ",
+  "replace": "",
+  "note": "older-file list loses config.js, so a K&R file is now claimed to follow the rules"
+ },
+ {
+  "file": ".kiro/steering/structure.md",
+  "find": "login, home, edit, view, account (.html)",
+  "replace": "login, home, edit, view (.html)",
+  "note": "a page is dropped from the pages row"
+ },
+ {
+  "file": ".kiro/steering/testing.md",
+  "find": "`app2-import`, `app2-report`, ",
+  "replace": "`app2-import`, ",
+  "note": "a short test prefix is dropped from the list"
+ }
+]

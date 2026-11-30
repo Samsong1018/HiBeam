@@ -70,8 +70,13 @@ export function deltaTone(delta, config) {
 // Sparkline: the KPI's rows as a tiny trend line
 // ------------------------------------------------------------
 export const SPARK_MAX_POINTS = 60;
+const DEFAULT_PAD = 1.5;
 
-const round2 = (n) => Math.round(n * 100) / 100;
+// n * 100 overflows for a box near the largest double; such a number needs no rounding
+const round2 = (n) => {
+  const r = Math.round(n * 100) / 100;
+  return Number.isFinite(r) ? r : n;
+};
 
 /**
  * SVG polyline `points` ("x,y x,y …") for a sparkline of `values` in a
@@ -85,22 +90,27 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * @param {{ maxPoints?: number, pad?: number }} [opts]
  * @returns {string|null}
  */
-export function sparklinePoints(values, width, height, { maxPoints = SPARK_MAX_POINTS, pad = 1.5 } = {}) {
-  if (!Array.isArray(values) || !(width > 0) || !(height > 0)) return null;
+export function sparklinePoints(values, width, height, { maxPoints = SPARK_MAX_POINTS, pad = DEFAULT_PAD } = {}) {
+  const sized = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0;
+  if (!Array.isArray(values) || !sized(width) || !sized(height)) return null;
   const nums = values.map(toNumber).filter((n) => n !== null);
   if (nums.length < 2) return null;
-  const limit = Math.max(2, Math.floor(maxPoints) || SPARK_MAX_POINTS);
+  // a limit that is not a finite number of at least 1 falls back to the default
+  const limit = Number.isFinite(maxPoints) && maxPoints >= 1 ? Math.max(2, Math.floor(maxPoints)) : SPARK_MAX_POINTS;
   const picked = nums.length <= limit
     ? nums
     : Array.from({ length: limit }, (_, i) => nums[Math.round((i * (nums.length - 1)) / (limit - 1))]);
   const lo = Math.min(...picked);
   const hi = Math.max(...picked);
-  const inset = Math.min(Math.max(pad, 0), height / 2);
+  const range = hi - lo;
+  // hi - lo can overflow for values near the largest double: scale by halves then
+  const ratio = (n) => (Number.isFinite(range) ? (n - lo) / range : (n / 2 - lo / 2) / (hi / 2 - lo / 2));
+  const inset = Math.min(Math.max(Number.isFinite(pad) ? pad : DEFAULT_PAD, 0), height / 2);
   const span = height - inset * 2;
   const last = picked.length - 1;
   return picked.map((n, i) => {
     const x = (i / last) * width;
-    const y = hi === lo ? height / 2 : inset + (1 - (n - lo) / (hi - lo)) * span;
+    const y = hi === lo ? height / 2 : inset + (1 - ratio(n)) * span;
     return `${round2(x)},${round2(y)}`;
   }).join(' ');
 }

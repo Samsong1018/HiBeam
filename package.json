@@ -1,7 +1,7 @@
 {
   "name": "hibeam",
   "version": "1.0.0",
-  "description": "dashboard generator/manager",
+  "description": "HiBeam: a self-hosted dashboard builder that Kiro can build boards in (Kiroween 2026, Skeleton Crew)",
   "main": "index.js",
   "scripts": {
     "serve": "node ./Web/backend/server.js",

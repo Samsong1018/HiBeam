@@ -138,3 +138,53 @@ test('thresholdBounds: padding never drags a positive line below zero (or negati
   const mixed = thresholdBounds([{ value: -5 }, { value: 5 }]);
   assert.ok(mixed.suggestedMin < -5 && mixed.suggestedMax > 5);
 });
+
+// ------------------------------------------------------------
+// Counterexamples found by tests/kpi-sparklines-and-reference-lines-p*.test.mjs
+// ------------------------------------------------------------
+test('sparkline: a range that overflows when subtracted still draws (no NaN)', () => {
+  const pts = parse(sparklinePoints([-1e308, 1e308, 0], 100, 24, { pad: 0 }));
+  assert.deepEqual(pts, [[0, 24], [50, 0], [100, 12]]);
+});
+
+test('sparkline: a width or height that is not a finite number draws nothing', () => {
+  assert.equal(sparklinePoints([1, 2], Infinity, 24), null);
+  assert.equal(sparklinePoints([1, 2], 100, Infinity), null);
+  assert.equal(sparklinePoints([1, 2], NaN, 24), null);
+  assert.equal(sparklinePoints([1, 2], '100', 24), null);
+});
+
+test('sparkline: a pad that is not a finite number uses the default', () => {
+  const same = sparklinePoints([1, 2], 100, 24);
+  assert.equal(sparklinePoints([1, 2], 100, 24, { pad: NaN }), same);
+  assert.equal(sparklinePoints([1, 2], 100, 24, { pad: Infinity }), same);
+  assert.equal(sparklinePoints([1, 2], 100, 24, { pad: -Infinity }), same);
+});
+
+test('sparkline: maxPoints that is not a finite number of at least 1 falls back to the default', () => {
+  const values = Array.from({ length: 200 }, (_, i) => i);
+  for (const m of [Infinity, -1, 0, 0.5, NaN]) {
+    assert.equal(parse(sparklinePoints(values, 100, 24, { maxPoints: m })).length, SPARK_MAX_POINTS, String(m));
+  }
+  assert.equal(parse(sparklinePoints(values, 100, 24, { maxPoints: 1 })).length, 2);
+  assert.equal(parse(sparklinePoints(values, 100, 24, { maxPoints: 7.9 })).length, 7);
+});
+
+test('sparkline: a box near the largest double prints finite numbers', () => {
+  assert.doesNotMatch(sparklinePoints([0, 0], 1, 1e308, { pad: 0 }), /Infinity|NaN/);
+});
+
+test('thresholdBounds: lines at both ends of the number range give finite bounds', () => {
+  const b = thresholdBounds([{ value: -Number.MAX_VALUE }, { value: Number.MAX_VALUE }]);
+  assert.deepEqual(b, { suggestedMin: -Number.MAX_VALUE, suggestedMax: Number.MAX_VALUE });
+  const top = thresholdBounds([{ value: Number.MAX_VALUE }]);
+  assert.ok(Number.isFinite(top.suggestedMax) && top.suggestedMax >= Number.MAX_VALUE);
+});
+
+test('thresholds: minus zero is stored as 0, and a label cut never leaves half an emoji', () => {
+  const [a, b] = normalizeThresholds([{ value: '-0' }, { value: -0 }]);
+  assert.ok(Object.is(a.value, 0) && Object.is(b.value, 0));
+  const emoji = `${'a'.repeat(23)}\u{1F600}`; // the pair straddles the cut at 24
+  assert.equal(normalizeThresholds([{ value: 1, label: emoji }])[0].label, 'a'.repeat(23));
+  assert.equal(normalizeThresholds([{ value: 1, label: `${'a'.repeat(22)}\u{1F600}` }])[0].label, `${'a'.repeat(22)}\u{1F600}`);
+});

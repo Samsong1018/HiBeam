@@ -9,7 +9,7 @@ HiBeam is a self-hosted dashboard builder, made for Kiroween 2026 in the **Skele
 `Web/` is the skeleton. `APP1/` (Homelab Ops) and `APP2/` (Monthly Money Report) are two different apps built on it. **An app never changes `Web/`.** If an app needs something the skeleton can't do, add it to the skeleton as a general feature that any board can use (a KPI threshold, not "the CPU tile turns red"). Then use it from the app's template or scripts.
 
 ## Who it's for
-- **The homelabber.** Runs a box at home and wants a status page they can glance at or share. Data is live (REST, logs) and refreshes every 30s.
+- **The homelabber.** Runs a box at home and wants a status page they can glance at or share. Data is live (REST, logs). A widget can refresh as often as every 30s; the setting is per widget and is off until someone turns it on.
 - **The spreadsheet person.** Keeps a budget or a weekly report in Excel and wants it as a clean page or a PDF without learning a BI tool.
 
 ## What to optimize for

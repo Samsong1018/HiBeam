@@ -1,4 +1,4 @@
-// Feature: app2-monthly-import, Property 5: Debts with the same top APR keep input order
+// Feature: app2-monthly-import, Property 7: Debts with the same top APR keep input order
 // **Validates: Requirements 2.6**
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ const debtsCaption = (debts) => BuildReport({ Debts: debts }, { year: 2026 }).ca
 const names = fc.uniqueArray(fc.stringMatching(/^[A-Z][a-z]{3,10}$/), { minLength: 2, maxLength: 6 });
 const apr = fc.integer({ min: 0, max: 40 });
 
-test('Property 5: when several debts share the highest APR, the first one is named', () => {
+test('Property 7: when several debts share the highest APR, the first one is named', () => {
   fc.assert(fc.property(names, apr, fc.array(apr, { maxLength: 6 }), (debtNames, top, lower) => {
     // rows: every debt at `top`, or below it, with at least the first two at `top`
     const debts = debtNames.map((name, i) => ({
@@ -22,7 +22,7 @@ test('Property 5: when several debts share the highest APR, the first one is nam
   }));
 });
 
-test('Property 5: the named debt is the first row among those with the maximum APR', () => {
+test('Property 7: the named debt is the first row among those with the maximum APR', () => {
   fc.assert(fc.property(names, fc.array(apr, { minLength: 6, maxLength: 6 }), (debtNames, aprs) => {
     const debts = debtNames.map((name, i) => ({ Debt: name, 'Balance ($)': 500, 'APR (%)': aprs[i] }));
     const max = Math.max(...debts.map((d) => d['APR (%)']));

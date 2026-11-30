@@ -1,0 +1,86 @@
+[
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "Array.from({ length: limit }, (_, i) => nums[Math.round((i * (nums.length - 1)) / (limit - 1))])",
+  "replace": "Array.from({ length: limit }, (_, i) => nums[Math.round((i * (nums.length - 1)) / limit)])",
+  "note": "thinning no longer pins the newest value (divides by limit, not limit - 1)"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "Number.isFinite(maxPoints) && maxPoints >= 1 ? Math.max(2, Math.floor(maxPoints))",
+  "replace": "Number.isFinite(maxPoints) && maxPoints >= 1 ? Math.max(1, Math.floor(maxPoints))",
+  "note": "minimum point count 2 becomes 1"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "inset + (1 - ratio(n)) * span",
+  "replace": "inset + ratio(n) * span",
+  "note": "y not flipped, higher value drawn lower"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "hi === lo ? height / 2 :",
+  "replace": "hi === lo ? 0 :",
+  "note": "flat series drawn at the top instead of mid-height"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "Math.min(Math.max(Number.isFinite(pad) ? pad : DEFAULT_PAD, 0), height / 2)",
+  "replace": "Math.max(Number.isFinite(pad) ? pad : DEFAULT_PAD, 0)",
+  "note": "inset no longer clamped to half the height"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "const span = height - inset * 2;",
+  "replace": "const span = height - inset;",
+  "note": "vertical span ignores the bottom inset, line leaves the box"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "const x = (i / last) * width;",
+  "replace": "const x = (i / (last + 1)) * width;",
+  "note": "last point no longer reaches the right edge"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "    .filter((t) => Number.isFinite(t.value))\n    .slice(0, MAX_THRESHOLDS);",
+  "replace": "    .slice(0, MAX_THRESHOLDS)\n    .filter((t) => Number.isFinite(t.value));",
+  "note": "cap applied before the finite filter, invalid entries use up the cap"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "tone: THRESHOLD_TONES.includes(t.tone) ? t.tone : 'warn',",
+  "replace": "tone: typeof t.tone === 'string' && t.tone ? t.tone : 'warn',",
+  "note": "any non-empty tone string passes through"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "const cut = label.slice(0, MAX_THRESHOLD_LABEL);",
+  "replace": "const cut = label.slice(0, MAX_THRESHOLD_LABEL + 1);",
+  "note": "label cap 24 becomes 25 (the cut keeps one more unit)"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "suggestedMin: Math.max(-Number.MAX_VALUE, lo >= 0 ? Math.max(0, lo - pad) : lo - pad),",
+  "replace": "suggestedMin: Math.max(-Number.MAX_VALUE, lo - pad),",
+  "note": "padding may drag an all-positive set below zero"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "hi <= 0 ? Math.min(0, hi + pad) : hi + pad)",
+  "replace": "hi <= 0 ? Math.min(0, hi + pad) : hi - pad)",
+  "note": "suggestedMax below the highest line"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/data.js",
+  "find": "if (typeof v === 'number') return v + 0;",
+  "replace": "if (typeof v === 'number') return v;",
+  "note": "minus zero is no longer turned into 0"
+ },
+ {
+  "file": "Web/frontend/scripts/editor/kpi.js",
+  "find": "Number.isFinite(pad) ? pad : DEFAULT_PAD, 0)",
+  "replace": "pad, 0)",
+  "note": "a non-finite pad is used as it is"
+ }
+]

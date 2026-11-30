@@ -40,8 +40,9 @@ export function ParseCli(pArgv)
             help: { type: 'boolean', short: 'h', default: false },
         },
     });
+    // four decimal digits only: Number() would also take "0x7EA", "2e3" and " 2026"
     const tmpYear = tmpValues.year === undefined ? undefined : Number(tmpValues.year);
-    if (tmpYear !== undefined && !(Number.isInteger(tmpYear) && tmpYear >= 1900 && tmpYear <= 2999)) throw new Error('--year must be a four-digit year');
+    if (tmpYear !== undefined && !(/^\d{4}$/.test(tmpValues.year) && tmpYear >= 1900 && tmpYear <= 2999)) throw new Error('--year must be a four-digit year');
     return { file: tmpPos[0], setup: tmpValues.setup, dryRun: tmpValues['dry-run'], year: tmpYear, state: tmpValues.state, help: tmpValues.help };
 }
 
