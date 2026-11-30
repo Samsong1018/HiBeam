@@ -189,3 +189,29 @@ test('pages use root-absolute asset paths and clean links only', () => {
     assert.doesNotMatch(html, /href="[a-z]+\.html/, name);
   }
 });
+
+test('the hibeam-session meta is 1 with a session cookie and 0 without', async () => {
+  const { server, url } = await serve(async () => null);
+  try {
+    const grab = async (headers) => (await (await fetch(`${url}/view/${PUBLIC_ID}`, { headers })).text());
+    assert.match(await grab({ Cookie: 'sid=abc.def' }), /<meta name="hibeam-session" content="1">/);
+    assert.match(await grab({ Cookie: 'other=1; sid=x' }), /<meta name="hibeam-session" content="1">/);
+    assert.match(await grab({}), /<meta name="hibeam-session" content="0">/);
+    assert.match(await grab({ Cookie: 'sid=' }), /content="0"/);
+    assert.match(await grab({ Cookie: 'other=1' }), /content="0"/);
+    assert.doesNotMatch(await grab({ Cookie: 'sid=secretvalue' }), /secretvalue/);
+  } finally {
+    server.close();
+  }
+});
+
+test('pages are served with Vary: Cookie because the meta depends on the session cookie', async () => {
+  const { server, url } = await serve(async () => null);
+  try {
+    const res = await fetch(`${url}/view/${PUBLIC_ID}`);
+    assert.match(res.headers.get('vary') ?? '', /cookie/i);
+    assert.equal(res.headers.get('cache-control'), 'no-cache');
+  } finally {
+    server.close();
+  }
+});

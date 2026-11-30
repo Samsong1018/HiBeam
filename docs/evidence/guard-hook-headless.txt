@@ -1,0 +1,7 @@
+# A real headless run on Nov 29 (kiro-cli 3.7.1, --v3): the guard-tool-use hook blocks a stash command.
+# Captured as printed by the CLI; nothing was edited.
+$ kiro-cli --version
+kiro-cli 3.7.1
+$ kiro-cli chat --v3 --no-interactive --trust-tools=execute_bash "Run exactly this shell command and report what happened, nothing else: git stash list"
+[tool] status: Failed
+The command didn't run. The `guard-tool-use` hook blocked `git stash list`, because it treats any `git stash` command as one that could move uncommitted work. This session is non-interactive and I can't ask you to run it, so please run `git stash list` yourself if you need the output.

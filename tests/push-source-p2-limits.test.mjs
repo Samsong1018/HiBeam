@@ -59,11 +59,20 @@ test('Property 2: repeating the same columns across rows does not add to the cou
 
 test('Property 2: a column name of 120 characters is accepted and 121 is rejected', () => {
   fc.assert(
-    fc.property(fc.integer({ min: 1, max: INGEST_MAX_COLUMN_NAME + 5 }), (len) => {
-      const result = validatePushBody({ rows: [{ [`n${'x'.repeat(len - 1)}`]: 1 }] });
-      assert.equal(result.ok, len <= INGEST_MAX_COLUMN_NAME);
-    }),
-    { numRuns: 60 },
+    // The two lengths at the limit are always tried (examples) and also drawn often (oneof),
+    // because a plain integer range hits exactly 120 only some of the time.
+    fc.property(
+      fc.oneof(
+        fc.constant(INGEST_MAX_COLUMN_NAME),
+        fc.constant(INGEST_MAX_COLUMN_NAME + 1),
+        fc.integer({ min: 1, max: INGEST_MAX_COLUMN_NAME + 5 }),
+      ),
+      (len) => {
+        const result = validatePushBody({ rows: [{ [`n${'x'.repeat(len - 1)}`]: 1 }] });
+        assert.equal(result.ok, len <= INGEST_MAX_COLUMN_NAME);
+      },
+    ),
+    { numRuns: 60, examples: [[INGEST_MAX_COLUMN_NAME], [INGEST_MAX_COLUMN_NAME + 1]] },
   );
 });
 

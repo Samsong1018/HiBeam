@@ -19,6 +19,7 @@ Web/frontend/scripts/view/      Read-only viewer, export
 Web/frontend/scripts/home/      Dashboards page: import a layout (.template.json)
 Web/frontend/style/style.css    Design tokens (light, dark, kiroween)
 mcp/hibeam-server.mjs           MCP server: Kiro reads and builds boards through it
+sdk/                            The shared HiBeam REST client (hibeam-client.mjs) the apps import
 power-hibeam/                   The MCP server packaged as a Kiro power (plugin.json, mcp.json, a skill)
 APP1/                           Homelab Ops: metrics agent, deploy configs, template
 APP2/                           Monthly Money Report: workbook, template, monthly import script

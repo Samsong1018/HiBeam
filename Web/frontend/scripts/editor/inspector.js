@@ -421,6 +421,7 @@ export function createInspector({ el, store, registry, onSelect, openSourceDialo
       case 'kpi': return section('Format',
         h('div', { class: 'field-row' }, textField('Prefix', 'prefix', { max: 6, placeholder: '$' }), textField('Suffix', 'suffix', { max: 8, placeholder: '%' })),
         selectField('Decimals', 'decimals', [0, 1, 2, 3].map((n) => ({ value: n, label: String(n) })), { numeric: true }),
+        textField('Caption (leave empty for automatic)', 'caption', { max: 80 }),
         h('div', { class: 'check-list' }, toggle('Rows are newest first', 'reverseData')));
       case 'table': return section('Rows', selectField('Show up to', 'limit', [10, 25, 50, 100, 250].map((n) => ({ value: n, label: `${n} rows` })), { numeric: true }));
       case 'text': return section('Content', textField('Text', 'body', { max: 4000, multiline: true }), selectField('Size', 'fontSize', SIZES.slice(0, 3)));

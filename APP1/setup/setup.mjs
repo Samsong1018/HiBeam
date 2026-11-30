@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import dotenv from 'dotenv';
-import { CreateClient } from './hibeam-client.mjs';
+import { CreateClient } from '../../sdk/hibeam-client.mjs';
 import { NormaliseAgentUrl, SourceRequests, FillTemplate } from './plan.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

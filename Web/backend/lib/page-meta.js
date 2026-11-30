@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isValidId, IsValidLogoUrl } = require('./validators');
+const { COOKIE_NAME, parseCookies } = require('./session');
 
 /*
   Link-preview metadata (Open Graph, Twitter card, description, icons) for the HTML pages.
@@ -81,7 +82,8 @@ function cleanText(value, max) {
 }
 
 // Pure: the tags that replace the marker. title is the page title without the site suffix.
-function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = '/', index = false, branding = null } = {}) {
+function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = '/', index = false, branding = null, session } = {})
+{
   const fullTitle = documentTitle(title, branding);
   const siteName = branding ? fullTitle : SITE_NAME;
   description = cleanText(description, 300) || SITE_DESCRIPTION;
@@ -112,11 +114,20 @@ function buildMeta({ baseUrl = '', title, description = SITE_DESCRIPTION, url = 
     ['meta', { name: 'twitter:image:alt', content: IMAGE.alt }],
   ];
   if (baseUrl) tags.push(['link', { rel: 'canonical', href: abs(url) }]);
+  if (typeof session === 'boolean') tags.push(['meta', { name: 'hibeam-session', content: session ? '1' : '0' }]);
   if (brandedIcon(branding)) tags.push(['link', { rel: 'icon', href: branding.logoUrl, referrerpolicy: 'no-referrer' }]);
 
   return tags
     .map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${escapeHtml(v)}"`).join(' ')}>`)
     .join('\n        ');
+}
+
+// Only whether a session cookie is present, never its value, and it is not validated here.
+// An expired cookie still reports true; the page then falls back to asking the owner route first.
+function HasSessionCookie(pReq)
+{
+  const tmpCookies = parseCookies(pReq.headers && pReq.headers.cookie);
+  return typeof tmpCookies[COOKIE_NAME] === 'string' && tmpCookies[COOKIE_NAME] !== '';
 }
 
 // "Log in" -> "Log in · HiBeam"; blank -> "HiBeam"
@@ -237,7 +248,7 @@ function pageMeta({ dir, baseUrl = process.env.APP_BASE_URL, getPublic } = {}) {
       return next();
     }
 
-    let meta = { ...page, baseUrl: base };
+    let meta = { ...page, baseUrl: base, session: HasSessionCookie(req) };
     if (route.page === 'edit.html' && route.id) meta = { ...meta, url: `/edit/${encodeURIComponent(route.id)}` };
     if (route.page === 'view.html' && route.id) {
       meta = { ...meta, url: `/view/${encodeURIComponent(route.id)}` };
@@ -251,12 +262,13 @@ function pageMeta({ dir, baseUrl = process.env.APP_BASE_URL, getPublic } = {}) {
     }
 
     res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Vary', 'Cookie');
     res.type('html');
     return res.send(renderPage(html, meta));
   };
 }
 
 module.exports = {
-  pageMeta, buildMeta, renderPage, pageTitle, normalizeBaseUrl, publicBoardMeta, matchRoute, legacyRedirect,
+  pageMeta, HasSessionCookie, buildMeta, renderPage, pageTitle, normalizeBaseUrl, publicBoardMeta, matchRoute, legacyRedirect,
   escapeHtml, MARKER, PAGES, ROUTES,
 };

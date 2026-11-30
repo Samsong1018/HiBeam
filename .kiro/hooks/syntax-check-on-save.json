@@ -3,11 +3,14 @@
   "hooks": [
     {
       "name": "Syntax-check JavaScript on save",
-      "description": "Runs node --check over every tracked .js/.mjs file when one is saved. Added after a stray quote in scripts/script.js stopped the whole home page from running and nothing caught it, because the tests never load that file.",
+      "description": "Runs node --check over every tracked .js/.mjs file when one is saved. Added after a stray quote in scripts/script.js stopped the whole home page from running and nothing caught it, because the tests never load that file. It is an agent hook because in the headless CLI the output of a failing command hook never reached the agent (docs/evidence/hooks-cli.md), so a syntax error went unreported.",
       "trigger": "PostFileSave",
       "matcher": "\\.m?js$",
-      "action": { "type": "command", "command": "npm run check --silent" },
-      "timeout": 30
+      "action": {
+        "type": "agent",
+        "prompt": "A JavaScript file was just saved. Run `npm run check --silent` from the repo root. If it fails, fix the cause in the file you just saved (don't edit the checker or skip files) and say in one line what you fixed. If it passes, say so in one line and nothing more."
+      },
+      "timeout": 120
     }
   ]
 }

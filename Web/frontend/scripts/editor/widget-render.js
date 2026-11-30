@@ -6,7 +6,7 @@
 // ============================================================
 
 import { h, clear } from './dom.js';
-import { WIDGET_TYPES, REFRESH_OPTIONS, isDataWidget } from './widget-types.js';
+import { WIDGET_TYPES, REFRESH_OPTIONS, isDataWidget, PickKpiCaption } from './widget-types.js';
 import { AGGREGATIONS, aggregate, groupSeries, mergeSeries, bucketSeries, mergeTimeSeries, fieldsOf, formatNumber, sortBars, foldPieSlices } from './data.js';
 import { createChart } from './charts.js';
 import { kpiStatus, kpiDelta, deltaTone, sparklinePoints } from './kpi.js';
@@ -102,7 +102,7 @@ function renderKpi(body, widget, rows, source) {
   const [b] = config.bindings;
   const values = rows.map((r) => r[b.yField]);
   const value = aggregate(values, b.agg);
-  const caption = `${AGGREGATIONS[b.agg]?.label || 'Sum'}${b.agg === 'count' ? ' of rows' : ` of ${b.yField}`} · ${source?.name || 'source'}`;
+  const caption = PickKpiCaption(config, `${AGGREGATIONS[b.agg]?.label || 'Sum'}${b.agg === 'count' ? ' of rows' : ` of ${b.yField}`} · ${source?.name || 'source'}`);
 
   const status = kpiStatus(value, config);
   if (status) body.dataset.status = status;

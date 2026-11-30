@@ -2,10 +2,24 @@
   "mcpServers": {
     "hibeam": {
       "command": "node",
-      "args": ["mcp/hibeam-server.mjs"],
+      "args": [
+        "mcp/hibeam-server.mjs"
+      ],
       "env": {},
       "disabled": false,
-      "autoApprove": []
+      "autoApprove": [
+        "list_sources",
+        "preview_source",
+        "test_source",
+        "list_dashboards",
+        "get_dashboard",
+        "get_dashboard_definition",
+        "get_dashboard_data",
+        "get_public_dashboard_data",
+        "hibeam_status",
+        "screenshot_dashboard",
+        "lint_dashboard"
+      ]
     }
   }
 }

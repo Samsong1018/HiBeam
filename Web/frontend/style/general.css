@@ -175,6 +175,20 @@ nav bar, footer, buttons, form fields, toast
 .field input[readonly] { color: var(--color-text-muted); }
 .field input[aria-invalid="true"] { border-color: var(--color-danger); }
 
+/* file pickers: the import dialog and the Connect a source dialog share this look */
+.modal-import input[type="file"],
+.source-fields input[type="file"] {
+  padding: 0.55rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.modal-import input[type="file"]:hover,
+.source-fields input[type="file"]:hover { border-color: var(--color-accent); }
+
 .field-hint { font-size: var(--text-xs); color: var(--color-text-muted); }
 .field-error { font-size: var(--text-xs); color: var(--color-danger); }
 .field-error:empty { display: none; }
@@ -232,3 +246,23 @@ nav bar, footer, buttons, form fields, toast
   .nav-links { width: 100%; justify-content: space-between; }
   .site-footer { flex-direction: column; align-items: flex-start; padding-inline: var(--space-md); }
 }
+
+/* ============================================================
+   404 PAGE (404.html)
+   ============================================================ */
+.not-found {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: var(--space-sm);
+}
+.not-found .btn { text-decoration: none; }
+.not-found-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-accent-text);
+}
+.not-found h1 { font-family: var(--font-display); }
+.not-found-text { color: var(--color-text-muted); margin-bottom: var(--space-sm); }

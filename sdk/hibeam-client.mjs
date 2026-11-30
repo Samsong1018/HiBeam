@@ -1,9 +1,9 @@
 // ============================================================
-// Minimal HiBeam REST session for APP1 setup: log in once, keep the
-// sid cookie, retry once on 401. A copy of APP2/import/hibeam-client.mjs,
-// so each app folder stands on its own.
-// Reads the same env as the MCP server
-// (HIBEAM_BASE_URL / HIBEAM_USERNAME / HIBEAM_PASSWORD, or mcp/.env).
+// The one HiBeam REST client for scripts and apps (APP1 setup, APP2 import):
+// log in once, keep the sid cookie, retry once on 401. It talks to HiBeam
+// only over HTTP and imports nothing from Web/.
+// Reads HIBEAM_BASE_URL / HIBEAM_USERNAME / HIBEAM_PASSWORD from pEnv,
+// then process.env, then mcp/.env (the same file the MCP server uses).
 // ============================================================
 
 import dotenv from 'dotenv';
@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-export function CreateClient(pEnv = process.env)
+export function CreateClient(pEnv = process.env, pFetch = globalThis.fetch)
 {
-    dotenv.config({ path: path.join(HERE, '../../mcp/.env'), quiet: true });
+    dotenv.config({ path: path.join(HERE, '../mcp/.env'), quiet: true });
     const tmpBase = (pEnv.HIBEAM_BASE_URL || process.env.HIBEAM_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
     const tmpUser = pEnv.HIBEAM_USERNAME || process.env.HIBEAM_USERNAME || '';
     const tmpPass = pEnv.HIBEAM_PASSWORD || process.env.HIBEAM_PASSWORD || '';
@@ -23,7 +23,7 @@ export function CreateClient(pEnv = process.env)
 
     async function Login()
     {
-        const tmpRes = await fetch(`${tmpBase}/api/auth/login`,
+        const tmpRes = await pFetch(`${tmpBase}/api/auth/login`,
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -39,7 +39,7 @@ export function CreateClient(pEnv = process.env)
     async function Send(pMethod, pPath, pBody, pType = 'application/json')
     {
         if (!tmpCookie) await Login();
-        const tmpGo = () => fetch(`${tmpBase}${pPath}`,
+        const tmpGo = () => pFetch(`${tmpBase}${pPath}`,
         {
             method: pMethod,
             headers: { Cookie: tmpCookie, ...(pBody === undefined ? {} : { 'Content-Type': pType }) },
@@ -60,6 +60,12 @@ export function CreateClient(pEnv = process.env)
 
     return {
         baseUrl: tmpBase,
+        // what a browser needs to open the board as this user
+        session: async () =>
+        {
+            if (!tmpCookie) await Login();
+            return { baseUrl: tmpBase, cookie: tmpCookie };
+        },
         get: (pPath) => Send('GET', pPath),
         post: (pPath, pBody) => Send('POST', pPath, pBody ?? {}),
         patch: (pPath, pBody) => Send('PATCH', pPath, pBody),

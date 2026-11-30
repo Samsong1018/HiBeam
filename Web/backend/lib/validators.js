@@ -1,6 +1,7 @@
 'use strict';
 // Pure input validators. Each returns { ok: true, value } or { ok: false, fields: { name: message } }.
 const { z } = require('zod');
+const connectors = require('./connectors');
 const { INGEST_MAX_ROWS, INGEST_MAX_COLUMNS, INGEST_MAX_COLUMN_NAME } = require('./limits');
 
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
@@ -13,7 +14,6 @@ const MAX_PASSWORD_BYTES = 72;
 const MIN_NEW_PASSWORD_BYTES = 10;
 
 const CHART_TYPES = ['line', 'bar', 'pie', 'kpi', 'table'];
-const SOURCE_TYPES = ['excel', 'scrape', 'logs', 'rest', 'sql', 'json', 'csv', 'prometheus', 'push'];
 const WIDGET_TYPE_IDS = ['line', 'bar', 'pie', 'kpi', 'gauge', 'status', 'table', 'text', 'label'];
 const GRID_COLUMNS = [24, 48, 72, 96];
 
@@ -142,8 +142,8 @@ function validateChangeEmail(body) {
 }
 
 function validateSourceInput(body) {
-  // A push source has no connection details: the server makes its token, so `key` is ignored.
-  const isPush = isPlainObject(body) && body.type === 'push';
+  // A keyless type (push) has no connection details: the server makes its token, so `key` is ignored.
+  const isPush = isPlainObject(body) && isString(body.type) && connectors.IsKeyless(body.type);
   return run(body, {
     name: (v) => {
       if (!isString(v)) return { error: 'Name is required' };
@@ -151,9 +151,10 @@ function validateSourceInput(body) {
       if (value.length < 1 || value.length > 100) return { error: 'Name must be 1-100 characters' };
       return { value };
     },
-    type: (v) => (isString(v) && SOURCE_TYPES.includes(v)
+    // The accepted types come from the connector registry (connectors/index.js).
+    type: (v) => (isString(v) && connectors.Get(v)
       ? { value: v }
-      : { error: `type must be one of: ${SOURCE_TYPES.join(', ')}` }),
+      : { error: `type must be one of: ${connectors.Types().join(', ')}` }),
     key: (v) => {
       if (isPush) return { value: '' };
       if (!isString(v) || v.length === 0) return { error: 'Key is required' };

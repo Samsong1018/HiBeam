@@ -56,7 +56,7 @@ export const WIDGET_TYPES = {
     min: { w: 5, h: 4 },
     maxBindings: 1,
     bindingFields: ['yField', 'agg'],
-    defaults: { title: 'Total', bindings: [], color: 'c1', prefix: '', suffix: '', decimals: 0, reverseData: false, refresh: 0, warnAt: null, alertAt: null, higherIs: 'bad', showDelta: false, sparkline: false, quietAfter: 0, quietField: '' },
+    defaults: { title: 'Total', bindings: [], color: 'c1', prefix: '', suffix: '', decimals: 0, reverseData: false, refresh: 0, warnAt: null, alertAt: null, higherIs: 'bad', showDelta: false, sparkline: false, caption: '', quietAfter: 0, quietField: '' },
   },
   gauge: {
     label: 'Gauge',
@@ -132,4 +132,15 @@ export function iconSvg(type, size = 20) {
   path.setAttribute('d', WIDGET_TYPES[type]?.icon || '');
   svg.append(path);
   return svg;
+}
+
+export const KPI_CAPTION_MAX = 80;
+
+// The caption under a KPI value: the board author's own text when they set
+// one, otherwise the automatic one. Only a string with something besides
+// whitespace counts as set.
+export function PickKpiCaption(pConfig, pAuto)
+{
+  const tmpText = typeof pConfig?.caption === 'string' ? pConfig.caption.trim() : '';
+  return tmpText ? tmpText.slice(0, KPI_CAPTION_MAX) : pAuto;
 }

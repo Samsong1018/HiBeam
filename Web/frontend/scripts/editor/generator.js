@@ -38,7 +38,18 @@ const IS_IDENTIFIER = (name) => /^id$/i.test(name) || /_id$/i.test(name) || /[a-
 const CODE_HINT = /(^|_)(status|code|level|type|kind|state)$|[a-z](Status|Code|Level|Type|Kind|State)$/i;
 const IS_RATE = (name) => /(pct|percent|%\)?)\s*$/i.test(name);
 const IS_TOTAL = (name) => /(total|count)\s*$/i.test(name);
-const IS_MONEY = (name) => name.includes('$');
+const CURRENCY_SYMBOLS = '$€£¥₹';
+const CURRENCY_CODES = { USD: '$', EUR: '€', GBP: '£', JPY: '¥', INR: '₹', CAD: '$', AUD: '$' };
+const CODE_SUFFIX = /(?:_|\(|\[)(USD|EUR|GBP|JPY|INR|CAD|AUD)[)\]]?\s*$/i;
+// The currency symbol for a money field, or null: a symbol anywhere in the name, or a code
+// in brackets/parentheses or after an underscore at the end ("amount_eur", "Balance (GBP)").
+const CURRENCY_OF = (name) => {
+  const sym = [...name].find((c) => CURRENCY_SYMBOLS.includes(c));
+  if (sym) return sym;
+  const m = CODE_SUFFIX.exec(name);
+  return m ? CURRENCY_CODES[m[1].toUpperCase()] : null;
+};
+const IS_MONEY = (name) => CURRENCY_OF(name) !== null;
 // Stock quantities: on an ordered axis the latest value is the answer, not the sum.
 const IS_STOCK = (name) => /(balance|worth|price|uptime|inventory|stock|temp)/i.test(name);
 
@@ -195,7 +206,7 @@ function widget(type, makeId, overrides) {
 
 function kpiFormat(name) {
   if (IS_RATE(name)) return { suffix: '%', decimals: 1 };
-  if (IS_MONEY(name)) return { prefix: '$' };
+  if (IS_MONEY(name)) return { prefix: CURRENCY_OF(name) };
   return {};
 }
 

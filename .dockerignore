@@ -1,0 +1,17 @@
+# Keep secrets and bulk out of the build context and the image.
+.git
+.gitignore
+.kiro
+.playwright-mcp
+node_modules
+.env
+.env.*
+!.env.example
+mcp
+power-hibeam
+docs
+tests
+APP2/import/state.json
+*.log
+.seed-push
+.seed-private

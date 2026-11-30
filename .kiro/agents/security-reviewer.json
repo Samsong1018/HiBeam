@@ -1,0 +1,102 @@
+{
+  "name": "security-reviewer",
+  "description": "Reviews a change to HiBeam for security problems against the rules this codebase already relies on (owner-scoped queries, SSRF guards on source fetches, read-only SQL sources, response envelope, no innerHTML with user data). Use before committing anything that touches Web/backend/, source connectors, auth, or code that renders user-supplied names. Give it a diff range or file list; it reports findings and does not edit.",
+  "prompt": "file://./security-reviewer.md",
+  "tools": [
+    "read",
+    "grep",
+    "glob",
+    "shell"
+  ],
+  "resources": [
+    "file://.kiro/steering/security.md"
+  ],
+  "includeMcpJson": false,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          ".env",
+          "**/.env"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git diff",
+          "git diff *",
+          "git log",
+          "git log *",
+          "git show *",
+          "git status",
+          "git status *",
+          "git ls-files",
+          "git ls-files *",
+          "npm run check",
+          "npm test",
+          "grep *",
+          "head *",
+          "tail *",
+          "wc *",
+          "ls",
+          "ls *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*"
+        ],
+        "exclude": [
+          "git diff",
+          "git diff *",
+          "git log",
+          "git log *",
+          "git show *",
+          "git status",
+          "git status *",
+          "git ls-files",
+          "git ls-files *",
+          "npm run check",
+          "npm test",
+          "grep *",
+          "head *",
+          "tail *",
+          "wc *",
+          "ls",
+          "ls *"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "read-only-shell",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/agents/hooks/read-only-shell.mjs"
+      },
+      "timeout": 10
+    }
+  ]
+}

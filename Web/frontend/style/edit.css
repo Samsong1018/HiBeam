@@ -595,7 +595,6 @@ kbd {
 
 .source-fields { display: grid; gap: var(--space-sm); }
 .source-fields .optional { text-transform: none; letter-spacing: 0; }
-.source-fields input[type="file"] { padding: 0.45rem; font-size: var(--text-sm); }
 
 /* Push source: the one-time token panel that replaces the form */
 #source-form[hidden] { display: none; } /* .modal-body's display: grid would beat [hidden] */

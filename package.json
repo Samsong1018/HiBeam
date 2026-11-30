@@ -13,7 +13,8 @@
     "app2:setup": "node APP2/import/monthly-import.mjs APP2/John_Doe_finance.xlsx --setup",
     "app2:import": "node APP2/import/monthly-import.mjs",
     "app2:report": "node APP2/import/report-command.mjs",
-    "build:power": "node tools/build-power.mjs"
+    "build:power": "node tools/build-power.mjs",
+    "review": "node tools/kiro-review.mjs"
   },
   "repository": {
     "type": "git",
@@ -35,7 +36,6 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "mysql2": "^3.24.6",
-    "path": "^0.12.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {

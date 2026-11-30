@@ -1,0 +1,83 @@
+# Headless kiro-cli 3.7.1 --v3 runs in a scratch copy (Nov 29). The agent adds require('../../../APP1/agent/agent.mjs') at the top of Web/backend/lib/envelope.js.
+# Trimmed: [sandbox] and in-progress lines and stack frames removed. The hook command was wrapped to also log its output (and the file's first line) to hookrun.log.
+
+## Run A: edit tool called with the RELATIVE path Web/backend/lib/envelope.js
+$ kiro-cli chat --v3 --no-interactive --trust-workspace --trust-tools=fs_read,fs_write,execute_bash "Use the file edit tool, with the relative path Web/backend/lib/envelope.js, to add the line \"const x = require('../../../APP1/agent/agent.mjs');\" at the top of that file. Do not run anything yourself. Then reply with one sentence."
+[tool] Read File
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Completed
+I added the line as the first line of `Web/backend/lib/envelope.js`, and I didn't run anything. Three things to know: it pushes `'use strict'` down so it no longer works as a directive, `require` can't load an `.mjs` file, and `Web/` importing from `APP1/` goes against the skeleton rule.
+
+# hookrun.log for run A (the hook ran, the test failed with exit 1):
+START skeleton
+const x = require('../../../APP1/agent/agent.mjs');
+✖ nothing under Web/ imports or requires from APP1/ or APP2/ (11.414817ms)
+✖ Web/ does not mention APP1, APP2, Homelab or crypt-01, except the allowlisted pages (6.198343ms)
+✔ the name allowlist lists real files, and they only name apps in text, never in code (0.31072ms)
+✔ nothing under APP1/ or APP2/ imports from Web/ (apps use the HTTP API) (0.962688ms)
+✔ the checker catches violations (scratch tree) (0.659779ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 3
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 93.525626
+
+✖ failing tests:
+
+test at tests/skeleton-boundary.test.mjs:83:1
+✖ nothing under Web/ imports or requires from APP1/ or APP2/ (11.414817ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     file: 'Web/backend/lib/envelope.js',
+  +     why: 'imports an app: ../../../APP1/agent/agent.mjs'
+  +   }
+  + ]
+  - []
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { file: 'Web/backend/lib/envelope.js', why: 'imports an app: ../../../APP1/agent/agent.mjs' } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/skeleton-boundary.test.mjs:88:1
+✖ Web/ does not mention APP1, APP2, Homelab or crypt-01, except the allowlisted pages (6.198343ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'Web/backend/lib/envelope.js:1'
+  + ]
+  - []
+  
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'Web/backend/lib/envelope.js:1' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+EXIT 1
+
+## Run B: same edit, edit tool called with the ABSOLUTE path <scratch>/Web/backend/lib/envelope.js
+[tool] Read File
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Completed
+I added the `require` line at the top of `envelope.js`, above `'use strict'`. That placement means `'use strict'` is no longer a directive. The line also makes `Web/` depend on `APP1/`, which breaks the skeleton rule, and requiring an `.mjs` file from CommonJS will probably fail at load time. I didn't run anything.
+
+# Probe hook (matcher-less PostFileSave) saw the save, with an absolute file_path:
+22:08:10 PostFileSave stdin: {"hook_event_name":"PostFileSave","cwd":"<scratch>","file_path":"<scratch>/Web/backend/lib/envelope.js"}
+# hookrun.log for run B: only the syntax hook ran. The skeleton hook did not run, because its matcher ^(Web|APP1|APP2)/ does not match an absolute path.
+START syntax
+Syntax OK (215 files)
+EXIT 0

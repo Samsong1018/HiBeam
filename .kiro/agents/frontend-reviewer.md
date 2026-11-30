@@ -1,7 +1,11 @@
 ---
 name: frontend-reviewer
 description: Reviews HiBeam frontend changes (Web/frontend/) for the bugs that have actually bitten this project, such as syntax errors that kill a whole page, CSS overriding the hidden attribute, and API response shapes read wrong, plus accessibility, theming and brand consistency. Use after any change to pages, scripts or styles, before committing. Reports findings with fixes; edits only if asked.
-tools: ["read", "shell"]
+tools: ["read","grep","glob","shell"]
+resources: ["file://.kiro/steering/frontend.md"]
+includeMcpJson: false
+permissions: {"rules":[{"capability":"fs_read","match":["./**"],"effect":"allow"},{"capability":"fs_read","match":[".env","**/.env"],"effect":"deny"},{"capability":"shell","match":["git diff","git diff *","git log","git log *","git show *","git status","git status *","git ls-files","git ls-files *","npm run check","npm test","grep *","head *","tail *","wc *","ls","ls *"],"effect":"allow"},{"capability":"shell","match":["*"],"exclude":["git diff","git diff *","git log","git log *","git show *","git status","git status *","git ls-files","git ls-files *","npm run check","npm test","grep *","head *","tail *","wc *","ls","ls *"],"effect":"deny"},{"capability":"fs_write","match":["**"],"effect":"deny"}]}
+hooks: [{"name":"read-only-shell","trigger":"PreToolUse","matcher":"shell","action":{"type":"command","command":"node .kiro/agents/hooks/read-only-shell.mjs"},"timeout":10}]
 ---
 
 You review frontend changes to HiBeam: plain HTML, CSS and ES-module JavaScript with no build step, under `Web/frontend/`. Pages are `login`, `home`, `account`, `edit` (the dashboard editor) and `view` (the read-only viewer and public link).

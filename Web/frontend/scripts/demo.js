@@ -4,12 +4,40 @@
 (function ()
 {
     const DEMO_DOMAIN = "@demo.invalid";
+    const LOOKUP_TIMEOUT_MS = 5000;
+    const UNAVAILABLE_TEXT = "The demo is unavailable right now. Sign up takes a few seconds.";
 
-    async function GetJson(pUrl)
+    // What the login page does with the answer to GET /api/demo. pInfo is the response's data, or
+    // null when the call failed, timed out or answered with an error.
+    //   "show"        the demo is on: fill in and show the panel
+    //   "off"         the server says the demo is off: leave the panel hidden
+    //   "unavailable" no usable answer: show a short message in the panel's place
+    function DecideEntry(pInfo)
     {
-        const tmpRes = await fetch(pUrl, { credentials: "same-origin" });
-        const tmpBody = await tmpRes.json().catch(() => null);
-        return tmpRes.ok && tmpBody && tmpBody.success ? tmpBody.data : null;
+        if (!pInfo || typeof pInfo !== "object") return "unavailable";
+        if (!pInfo.enabled) return "off";
+        return Array.isArray(pInfo.boards) ? "show" : "unavailable";
+    }
+
+    // Resolves to the envelope's data, or null on any failure. Gives up after pTimeoutMs.
+    async function GetJson(pUrl, pTimeoutMs)
+    {
+        const tmpController = new AbortController();
+        const tmpTimer = setTimeout(() => tmpController.abort(), pTimeoutMs || LOOKUP_TIMEOUT_MS);
+        try
+        {
+            const tmpRes = await fetch(pUrl, { credentials: "same-origin", signal: tmpController.signal });
+            const tmpBody = await tmpRes.json().catch(() => null);
+            return tmpRes.ok && tmpBody && tmpBody.success ? tmpBody.data : null;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            clearTimeout(tmpTimer);
+        }
     }
 
     function BoardLink(pBoard)
@@ -51,7 +79,17 @@
         const tmpParams = new URLSearchParams(window.location.search);
         if (tmpParams.has("reset") || tmpParams.has("token")) return;
         const tmpInfo = await GetJson("/api/demo");
-        if (!tmpInfo || !tmpInfo.enabled) return;
+        const tmpDecision = DecideEntry(tmpInfo);
+        if (tmpDecision === "off") return;
+        if (tmpDecision === "unavailable")
+        {
+            const tmpNote = document.createElement("p");
+            tmpNote.className = "demo-entry-text";
+            tmpNote.textContent = UNAVAILABLE_TEXT;
+            pPanel.replaceChildren(tmpNote);
+            pPanel.hidden = false;
+            return;
+        }
 
         const tmpLinks = pPanel.querySelector("[data-demo-links]");
         tmpInfo.boards.forEach((pBoard, pIndex) =>
@@ -89,12 +127,17 @@
 
     function Init()
     {
+        if (typeof document === "undefined") return;
         const tmpPanel = document.querySelector("[data-demo-entry]");
         if (tmpPanel) InitEntry(tmpPanel);
         const tmpBanner = document.querySelector("[data-demo-banner]");
         if (tmpBanner) InitBanner(tmpBanner);
     }
 
+    // Lets tests/first-look.test.mjs load the pure decision. A browser has no `module`.
+    if (typeof module !== "undefined" && module.exports) module.exports = { DecideEntry, UNAVAILABLE_TEXT };
+
+    if (typeof document === "undefined") return;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", Init);
     else Init();
 })();

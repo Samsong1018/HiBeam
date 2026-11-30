@@ -219,8 +219,23 @@ function createSharing({ id, isOwner, initialPublic }) {
 // Either way the id might be a public dashboard, so try the public route before
 // giving up. If that's a 404 too, surface the owner route's error: a signed-out
 // visitor still lands on the login page for their own private dashboards.
+//
+// The session cookie is HttpOnly, so the page can't see it. The server reports whether the request
+// carried one in <meta name="hibeam-session">. "0" means no cookie, so go straight to the public
+// route and skip a failing request in the console. "1" or a missing tag keeps the owner-first order.
 async function loadDashboard(id) {
   const registry = createSourceRegistry();
+  let publicRaw = null;
+  if (document.querySelector('meta[name="hibeam-session"]')?.content === '0') {
+    try { publicRaw = await api.getPublicDashboard(id); } catch (err) { /* private or missing: the owner route decides below */ }
+  }
+  if (publicRaw) {
+    return {
+      raw: { ...publicRaw, isOwner: false },
+      registry: createPublicRegistry(() => api.getPublicDashboardData(id)),
+      signedIn: false,
+    };
+  }
   try {
     const [raw] = await Promise.all([api.getDashboard(id), registry.load()]);
     return { raw, registry, signedIn: true };

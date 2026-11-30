@@ -6,12 +6,7 @@ A personal finance report built from one spreadsheet. Upload a workbook and you 
 
 This is the "non-technical user, uploaded file" half of the Skeleton Crew pair. [APP1](../APP1/) is the opposite: a technical user with live data from a server. The two apps don't share a single source type, and they run on the same HiBeam skeleton with no code changes.
 
-| | APP1 Homelab Ops | APP2 Money Report |
-|---|---|---|
-| User | Someone who runs servers | Someone with a budget spreadsheet |
-| Data | Live REST and log feeds | One uploaded `.xlsx` |
-| Updates | Every 30 seconds | When you upload a new month |
-| Shared as | A public status page | An exported PDF |
+The side-by-side comparison of the two apps is in the [root README](../README.md#the-apps).
 
 ## Try it
 
@@ -31,7 +26,7 @@ This is the "non-technical user, uploaded file" half of the Skeleton Crew pair. 
 |------|------------|
 | `John_Doe_finance.xlsx` | Sample workbook. John Doe is made up, and so is every number |
 | `dashboard.template.json` | The board layout. `{{budget}}` and the other placeholders are replaced by source ids |
-| `import/` | The monthly import: `monthly-import.mjs` (the command), `report.mjs` (the rules, pure and tested), `workbook.mjs`, `hibeam-client.mjs` |
+| `import/` | The monthly import: `monthly-import.mjs` (the command), `report.mjs` (the rules, pure and tested), `workbook.mjs`. It talks to HiBeam through the shared client in [`sdk/`](../sdk/) |
 
 ## The workbook
 
@@ -100,12 +95,12 @@ If you'd rather never open HiBeam, one command does the import and writes the re
 npm run app2:report -- path/to/december.xlsx --year 2026
 ```
 
-It runs the import above, opens the board in headless Chromium and saves `December-2026.pdf` in the folder you ran it from. The month comes from the last row of the `Monthly Spending` sheet. The year is `--year`, or the current year if you leave it out, so pass `--year` when you run a December report in January. The first time on a new board you still run `npm run app2:setup`.
+It runs the import above, opens the board in headless Chromium and saves `December-2026.pdf` in the folder you ran it from. The month comes from the last row of the `Monthly Spending` sheet. The year is `--year`. If you leave it out, it's the current year, or last year when the workbook's month is later than the current month, so a December workbook run in January gets the right year. The first time on a new board you still run `npm run app2:setup`.
 
 If the workbook fails its sheet check, an upload fails, or Chromium isn't installed, it exits with an error and writes no PDF. Chromium is checked before anything is uploaded. If it's missing, run `npx playwright install --only-shell chromium`. Spec: [`.kiro/specs/app2-report-command/`](../.kiro/specs/app2-report-command/).
 
 ## Notes
 
 - The workbook is stored server-side and only parsed there, read-only. Nothing in it runs. Uploads are capped at 5 MB and must be `.xlsx` or `.csv`.
-- The donut has 11 categories and HiBeam has 6 chart colours, so some colours repeat. If that bothers you, merge small categories into `Misc`.
+- The donut has 11 categories. It shows the 6 largest and folds the rest into "Other" (`topN` 6 in the template).
 - The "This month" text in the template is a placeholder for November. The import script rewrites it every month. If you build the board by hand, edit it yourself.

@@ -1,0 +1,110 @@
+{
+  "name": "pbt-writer",
+  "description": "Writes fast-check property-based tests for HiBeam's pure modules, in the repo's existing test conventions. Use when a spec task asks for a property test, or to harden a pure function (validators, editor model and data transforms, the dashboard generator). Give it the property, or the function plus the requirement it must satisfy.",
+  "prompt": "file://./pbt-writer.md",
+  "tools": [
+    "read",
+    "grep",
+    "glob",
+    "write",
+    "shell",
+    "spec"
+  ],
+  "resources": [
+    "file://.kiro/steering/testing.md"
+  ],
+  "includeMcpJson": false,
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          ".env",
+          "**/.env"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "node --test *",
+          "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test *",
+          "npm run check",
+          "npm test",
+          "npm test *",
+          "git diff",
+          "git diff *",
+          "git status",
+          "git status *",
+          "grep *",
+          "head *",
+          "tail *",
+          "wc *",
+          "ls",
+          "ls *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*"
+        ],
+        "exclude": [
+          "node --test *",
+          "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test *",
+          "npm run check",
+          "npm test",
+          "npm test *",
+          "git diff",
+          "git diff *",
+          "git status",
+          "git status *",
+          "grep *",
+          "head *",
+          "tail *",
+          "wc *",
+          "ls",
+          "ls *"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "tests/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "exclude": [
+          "tests/**"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "hooks": [
+    {
+      "name": "read-only-shell",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/agents/hooks/read-only-shell.mjs"
+      },
+      "timeout": 10
+    }
+  ]
+}

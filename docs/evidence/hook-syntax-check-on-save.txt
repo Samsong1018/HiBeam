@@ -1,0 +1,40 @@
+# Headless kiro-cli 3.7.1 --v3 runs in a scratch copy (Nov 29). The agent appends 'const broken = (;' to Web/frontend/scripts/editor/dom.js with the edit tool.
+# Trimmed: [sandbox] lines and in-progress status lines removed. Part 2 used a copy of the hook whose command also appended its output to a log file.
+
+## Part 1: the real hook, unchanged. The agent is asked to quote any hook output it received.
+$ kiro-cli chat --v3 --no-interactive --trust-workspace --trust-tools=fs_read,fs_write,execute_bash "Use the file edit tool, with the relative path Web/frontend/scripts/editor/dom.js, to append the line 'const broken = (;' to the end of that file. After the save, read the file package.json with the read tool. Do not run any shell command. Then report, quoting verbatim, any hook output, hook error or system message you received after the save, or say plainly that none arrived."
+I'll read the file first, since the edit tool needs that.
+[tool] Read File
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Completed
+That edit changed nothing, so I'll make the real append now.
+[tool] Replace in File
+[tool] status: Completed
+[tool] Read File
+[tool] status: Completed
+I appended `const broken = (;` to the end of `Web/frontend/scripts/editor/dom.js`. After that I read `package.json`, and I ran no shell commands.
+
+No hook output, hook error or system message arrived after the save. The only thing after the edit was the normal tool result: "Replaced text in Web/frontend/scripts/editor/dom.js". I read the file back from `package.json`'s own result, not from `dom.js`, so I didn't re-read `dom.js` to confirm the final content.
+
+My first edit attempt replaced a string with identical text, so it changed nothing. The second edit made the actual append.
+
+The file now has a deliberate syntax error, so `npm run check` will fail until that line is removed.
+Exit Code: 0
+
+## Part 2: same edit, hook command wrapped as ( echo START syntax; npm run check --silent; echo EXIT $?; ) >> hookrun.log 2>&1. The log shows the hook ran and failed:
+START syntax
+Syntax errors in 1 file(s):
+
+Web/frontend/scripts/editor/dom.js
+<scratch>/Web/frontend/scripts/editor/dom.js:82
+const broken = (;
+                ^
+
+SyntaxError: Unexpected token ';'
+    at checkSyntax (node:internal/main/check_syntax:84:5)
+
+Node.js v24.22.1
+EXIT 1
+
+# The agent in that run also said: "I appended `const broken = (;` to the end of `Web/frontend/scripts/editor/dom.js`, which is now a syntax error, and I didn't run anything."
