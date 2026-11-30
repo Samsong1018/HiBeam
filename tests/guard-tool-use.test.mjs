@@ -6,7 +6,7 @@ const SCRIPT = new URL('../.kiro/hooks/scripts/guard-tool-use.mjs', import.meta.
 
 function Run(pCommand)
 {
-    const tmpRes = spawnSync('node', [SCRIPT], { input: JSON.stringify({ tool_name: 'execute_bash', tool_input: { command: pCommand } }), encoding: 'utf8' });
+    const tmpRes = spawnSync(process.execPath, [SCRIPT], { input: JSON.stringify({ tool_name: 'execute_bash', tool_input: { command: pCommand } }), encoding: 'utf8' });
     return tmpRes.status;
 }
 
