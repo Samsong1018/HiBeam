@@ -17,6 +17,8 @@ Most of what's in `.kiro/` is there because something broke first. This page lis
 | 9 | Security rules (owner scoping, SSRF pinning, read-only SQL) were spread across files, and reviews kept missing them. | SSRF pinning landed in `b29dda6`. 404-not-403 scoping in `622de73`. | **Skill** `security-review` (loaded automatically for routes, connectors and auth). **Agent** `security-reviewer`. **Steering** `security.md` (manual, `#security`). |
 | 10 | Steering was 4 short docs, and `structure.md` pointed at paths that don't exist (`../../../Web/`). Every doc loaded on every request, including backend naming rules that the frontend doesn't follow. | The old docs are in git history before this change. | **Steering rebuilt with inclusion modes:** `always` for product, tech and structure; `fileMatch` for backend, frontend and tests; `manual` for `#security` and `#mcp`; `#[[file:…]]` references to the schema, the widget registry and the app templates. |
 | 11 | APP2's monthly update was manual and error-prone: re-upload to 5 sources, rewrite the title, the donut title and the "This month" text by hand. | `.kiro/specs/app2-monthly-import/` | **Third spec**, with 5 correctness properties, each a `fast-check` test (`tests/app2-import-p*.test.mjs`). |
+| 12 | During a baseline check, an agent ran `git stash` and `git stash pop`. Everything came back, but for that run the whole team's uncommitted work was off the working tree. | `3b5a001`, `tests/guard-tool-use.test.mjs`. | **Hook** `guard-tool-use` now blocks every form of `git stash`, including `git -C <dir> stash`. The test runs the real hook script. |
+| 13 | Branded public boards meant anyone could click **Open the demo**, get an anonymous account, and publish a page on our domain with another site's name and logo. We caught it in review before it shipped. | `e9f08b3`, `tests/demo-branding.test.mjs`. | **Server check:** a demo account can't turn branding on. The first version still let a demo copy of a branded showcase board change its title and logo, so the check now refuses any change to branding from a demo account. The editor also hides the branding section for demo users. |
 
 ## Specs
 
@@ -25,7 +27,10 @@ Most of what's in `.kiro/` is there because something broke first. This page lis
 | `auth-account-endpoints` | Kiro's requirements-first spec workflow (`.config.kiro`), Nov 14 (`4ed7791`, "first run with kiro AI added backend auth"). Kiro ran each property test as part of its task and recorded the result in `tasks.meta.json`. | 22, of which 13 have their own test file |
 | `dashboard-generator` | Kiro's requirements-first spec workflow (`.config.kiro`), Nov 23 (`31d31a6`). | 11 |
 | `push-source` | Kiro's spec workflow. Kiro built the whole feature from it. It's live on hibeam.somab.dev. | 4 |
-| `app2-monthly-import` | Written after our Kiro credits ran low, in the same requirements → design → tasks format (see below). | 5 |
+| `app2-monthly-import` | Written while our Kiro credits were low, in the same requirements → design → tasks format (see below). | 5 |
+| `table-number-formats` | Kiro's spec workflow, Nov 29, after the hackathon credits arrived. Kiro wrote the design and tasks and built the feature. `pbt-writer` wrote the property tests, and `frontend-reviewer` and `security-reviewer` reviewed the diff. | 5 |
+| `branded-public-view` | Kiro's spec workflow, Nov 29. The `spec-consistency` hook found a requirement no task covered, and a design change no requirement asked for. Kiro fixed both before building, and `security-reviewer` checked the result. | 3 |
+| `app2-report-command` | Kiro's spec workflow, Nov 29, extending `app2-monthly-import`. A later change made the default year a sixth property-tested rule. | 5 |
 
 ## Kiro CLI and IDE
 
@@ -35,6 +40,18 @@ What the repo shows:
 - **Hooks, agents and the skill** landed together in `48dd28c` (Nov 23), each one tied to an incident in the ledger above.
 - **MCP.** `6fc762c` (Nov 23) registered `mcp/hibeam-server.mjs` in `.kiro/settings/mcp.json`. Both app boards were built through it: one prompt to build each, then one round of fixes. Kiro couldn't see the rendered board then, so the last step of each build was us handing it a screenshot to fix from. `screenshot_dashboard` (Nov 25) closes that loop: headless Chromium renders `/view/<id>` with the real client code and returns the PNG.
 
+## After the hackathon credits arrived (Nov 29)
+
+Our own Kiro credits ran low partway through, and we worked with Claude Code until the hackathon credits came through on Nov 29. From then on, the work went back to Kiro. We did a mock judging pass on the project and gave Kiro what it found as specs:
+
+- **`table-number-formats`.** Tables can format any column as currency, percent, fixed decimals or a plain number. It's a general option in `Web/`, and APP2's template switches it on for its Accounts and Debts tables, so the skeleton rule held.
+- **`branded-public-view`.** A public board can hide HiBeam's header, footer and buttons, and use its own title and logo. APP1 switches it on as "crypt-01 status", so Homelab Ops reads as a standalone status page rather than a HiBeam board.
+- **`app2-report-command`.** `npm run app2:report -- <workbook.xlsx>` runs the monthly import, renders the board in headless Chromium and writes `<Month>-<Year>.pdf`. The person with the spreadsheet never has to open HiBeam. It reuses `mcp/screenshot.mjs`, the same renderer behind the `screenshot_dashboard` MCP tool.
+- **Board fixes through MCP.** Kiro looked at both live boards with `screenshot_dashboard` and fixed what read badly: Budget drawn as a line over the Actual bars, a spend warning at the budget amount instead of under it, and status codes sorted by count. It checked each change with another screenshot, then copied every change into both templates.
+- **Two new ledger rows (#12 and #13 above):** the `git stash` guard and the demo branding check.
+
+Each spec went through the same hooks as the earlier ones: `spec-consistency` on the requirements, `verify-after-task` after every task, and `api-contract-sync` when a route changed. The suite went from 468 tests to 544.
+
 ## Powers
 
 - **Built:** [`power-hibeam/`](../power-hibeam/) packages `mcp/hibeam-server.mjs` as a Kiro power in the Agent Plugins layout. It has a `plugin.json` with activation keywords, an `mcp.json` for the stdio server, and a `hibeam-boards` skill made from the `#mcp` steering doc. Inside the repo, `.kiro/settings/mcp.json` and `#mcp` already do this job. The power is how the same tools reach a workspace that isn't this repo, and it loads only when a board is asked for.
@@ -42,9 +59,14 @@ What the repo shows:
 
 ## Other AI tools we used
 
-Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low near the end, Claude Code did the remaining work. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (468 tests) as the rest of the code. These were built that way:
+Alongside Kiro we also used Claude Code (Anthropic's coding agent), run inside the Kiro IDE. When our Kiro credits ran low partway through, Claude Code did the work until the hackathon credits arrived. It isn't Kiro's agent, but because it was editing files inside the Kiro IDE, Kiro's file-save hooks still ran on its work: `syntax-check-on-save` checked every script it touched, and `api-contract-sync` and `spec-consistency` fired when it changed a route or a spec. So the guardrails we built for Kiro ended up keeping a second agent in line too. Every change also goes through the same `npm test` suite (544 tests) as the rest of the code. These were built that way:
 - The steering rebuild (#10) and the `app2-monthly-import` spec and code (#11)
 - KPI thresholds and change since the previous row, semantic status colours, tables that show only whole rows, and the Kiroween theme
 - The `generate_dashboard` MCP tool, which explains each widget the generator chose
 - "Gone quiet" ghost widgets, the per-widget error, empty and missing-column states, layout import/export as `.template.json`, and the `power-hibeam/` packaging
 - The chart options round: axis units and start-at-zero, bar sort and top N, pie "Other", time grouping with gaps, KPI sparklines, reference lines, combo bar + line, and the gauge and uptime strip widgets. Each one came with its own tests (`tests/chart-options`, `time-bucket`, `sparkline-thresholds`, `gauge-status`, `combo-chart`)
+
+After the hackathon credits arrived, Claude Code did only these:
+- The mock judging pass that the new specs came from, and the review that found the demo branding gap (#13). Kiro built the first fix. Claude Code tightened it so a demo copy can't change branding it already has, and added the test for that.
+- A test fix: `tests/guard-tool-use.test.mjs` started the hook with a bare `node` command, which isn't on `PATH` in the deploy sandbox. The server's test run failed and held the deploy back. It now uses `process.execPath`, like every other test (`73bf964`).
+- Small copy fixes ("9 source types" on the landing page, and "one prompt plus one round of fixes" for how the app boards were built), plus this page and the matching test counts in the README and writeup.

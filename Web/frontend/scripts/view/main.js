@@ -356,6 +356,14 @@ async function boot() {
   WireExportButton(els.export, els.board, () => dash.name,
     () => toTemplate(dash, (sourceId) => registry.byId(sourceId)?.name || null).definition);
 
+  // Last of the wiring: a branded view removes nodes that createSharing and the export button just used.
+  const previewHref = (on) => {
+    const url = new URL(window.location.href);
+    if (on) url.searchParams.set('preview', 'branded'); else url.searchParams.delete('preview');
+    return url.href;
+  };
+  applyBranding(mode, dash.name, previewHref);
+
   clear(els.board);
   if (!dash.widgets.length) {
     showEmpty(isOwner, editHref);
