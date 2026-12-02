@@ -497,3 +497,5 @@ The first commit is `ec5eb74` on 2026-11-04, inside the Oct 30 to Dec 4 submissi
 ## Team
 
 Aesop · Alex · Amos
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/samsong1018-hibeam-msk9u3?v=5ad6c135c6bb1d1dfc9649fc2673e3f3)](https://m8ven.ai/mcp/samsong1018-hibeam-msk9u3?s=readme)
